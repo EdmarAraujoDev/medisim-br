@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { type ThreeEvent, useThree } from '@react-three/fiber';
 import type { BodyRegion, LesionMarker } from '@medisim/shared-types';
 import * as THREE from 'three';
@@ -42,6 +42,14 @@ export function HumanoidPatient({
   const geometries = getSharedSceneGeometries();
   const materials = getSharedSceneMaterials();
   const hoveredGroupRef = useRef<THREE.Group | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined') {
+        document.body.style.cursor = 'auto';
+      }
+    };
+  }, []);
 
   const rightArmLesions = useMemo(
     () =>

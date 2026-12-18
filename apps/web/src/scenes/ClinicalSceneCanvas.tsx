@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { Eye, Loader2 } from 'lucide-react';
+import { ChevronDown, Eye, Loader2 } from 'lucide-react';
 import {
   BODY_REGION_LABELS,
   type BodyRegion,
@@ -17,6 +17,7 @@ import {
 import { ClinicalRoomAndStretcher } from './ClinicalRoomAndStretcher';
 import { HumanoidPatient } from './HumanoidPatient';
 import { WebGL2Fallback } from './WebGL2Fallback';
+import { CLICKABLE_HUMANOID_REGIONS } from './scene-resources';
 import { detectWebGL2Support } from './webgl-support';
 
 interface ClinicalSceneCanvasProps {
@@ -50,6 +51,7 @@ const QUALITY_CONFIG: Record<
 export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
   const isWebGL2Available = useMemo(() => detectWebGL2Support(), []);
   const [isSceneReady, setIsSceneReady] = useState(false);
+  const [isRegionMenuOpen, setIsRegionMenuOpen] = useState(false);
 
   const isExamMode = useClinicalUiStore((state) => state.isExamMode);
   const quality3D = useClinicalUiStore((state) => state.quality3D);
@@ -98,15 +100,49 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="pointer-events-auto relative flex items-center gap-2">
           {selectedRegion ? (
             <span className="rounded-full bg-clinical-900 px-3 py-1 text-xs font-semibold text-white shadow-xs">
               Selecionado: {BODY_REGION_LABELS[selectedRegion]}
             </span>
           ) : null}
+          {isExamMode ? (
+            <button
+              type="button"
+              onClick={() => setIsRegionMenuOpen((prev) => !prev)}
+              aria-expanded={isRegionMenuOpen}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1 text-[11px] font-semibold text-clinical-900 shadow-xs hover:bg-clinical-50"
+            >
+              Regiões
+              <ChevronDown className="h-3 w-3" aria-hidden="true" />
+            </button>
+          ) : null}
           <span className="rounded-full border border-slate-200/90 bg-white/95 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-xs">
             Qualidade: {qualitySettings.label}
           </span>
+
+          {isExamMode && isRegionMenuOpen ? (
+            <div
+              role="menu"
+              aria-label="Selecionar região anatômica"
+              className="absolute top-9 right-0 z-30 grid w-64 grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+            >
+              {CLICKABLE_HUMANOID_REGIONS.map((item) => (
+                <button
+                  key={item.meshName}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setSelectedRegion(item.bodyRegion);
+                    setIsRegionMenuOpen(false);
+                  }}
+                  className="rounded-md px-2 py-1.5 text-left text-[11px] font-medium text-slate-700 hover:bg-clinical-50 hover:text-clinical-900"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       </div>
 
