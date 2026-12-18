@@ -2,6 +2,7 @@ import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { ClinicalHeader } from './components/ClinicalHeader';
 import { ClinicalActionBar } from './features/action-bar/ClinicalActionBar';
 import { ObservationSheetModal } from './features/findings/ObservationSheetModal';
+import { PatientChatPanel } from './features/patient-chat/PatientChatPanel';
 import { PatientRecordPanel } from './features/patient-record/PatientRecordPanel';
 import { VitalSignsPanel } from './features/vitals/VitalSignsPanel';
 import { ClinicalSceneCanvas } from './scenes/ClinicalSceneCanvas';
@@ -15,6 +16,8 @@ export function App() {
   const setSelectedRegion = useClinicalUiStore(
     (state) => state.setSelectedRegion,
   );
+  const isChatOpen = useClinicalUiStore((state) => state.isChatOpen);
+  const setChatOpen = useClinicalUiStore((state) => state.setChatOpen);
 
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
@@ -74,6 +77,11 @@ export function App() {
             <VitalSignsPanel session={session} />
           </div>
           <ClinicalActionBar />
+          <PatientChatPanel
+            session={session}
+            isOpen={isChatOpen}
+            onClose={() => setChatOpen(false)}
+          />
           {selectedRegion ? (
             <ObservationSheetModal
               sessionId={session.id}

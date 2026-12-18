@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  askQuestionSchema,
   bodyRegionSchema,
   createFindingSchema,
   createSessionSchema,
+  patientAgentResponseSchema,
   patientStateSchema,
   sessionIdParamSchema,
 } from './clinical.schemas';
@@ -83,5 +85,29 @@ describe('Schemas clínicos (packages/validators)', () => {
     });
 
     expect(result.success).toBe(true);
+  });
+
+  it('valida pergunta ao paciente e resposta estruturada da IA', () => {
+    expect(askQuestionSchema.safeParse({ question: 'Oi' }).success).toBe(false);
+    expect(
+      askQuestionSchema.safeParse({ question: 'Quando a lesão começou?' })
+        .success,
+    ).toBe(true);
+
+    expect(
+      patientAgentResponseSchema.safeParse({
+        answer: 'Começou há cerca de três semanas.',
+        reportedSymptoms: [
+          {
+            id: 'lesao-3-semanas',
+            label: 'Lesão no antebraço direito há 3 semanas',
+            bodyRegion: 'RIGHT_FOREARM',
+            onset: 'Há 3 semanas',
+            intensity: 'Leve',
+            status: 'reported',
+          },
+        ],
+      }).success,
+    ).toBe(true);
   });
 });

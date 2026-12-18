@@ -8,7 +8,8 @@ export type SessionEventType =
   | 'SESSION_STARTED'
   | 'REGION_EXAMINED'
   | 'FINDING_RECORDED'
-  | 'EVOLUTION_UPDATED';
+  | 'EVOLUTION_UPDATED'
+  | 'PATIENT_QUESTION_ASKED';
 
 export interface Patient {
   id: string;
@@ -54,12 +55,23 @@ export interface LesionMarker {
   description: string;
 }
 
+export interface ReportedSymptom {
+  id: string;
+  label: string;
+  bodyRegion: BodyRegion | null;
+  onset: string | null;
+  intensity: string | null;
+  status: 'reported';
+  reportedAt: string;
+}
+
 export interface PatientState {
   vitalSigns: VitalSigns;
   consciousnessLevel: string;
   generalAppearance: string;
   evolutionNotes: string[];
   activeLesions: LesionMarker[];
+  reportedSymptoms?: ReportedSymptom[];
 }
 
 export interface Scenario {
@@ -135,4 +147,15 @@ export interface CreateFindingPayload {
   shape: string;
   surface: string;
   observation: string;
+}
+
+export interface AskQuestionPayload {
+  question: string;
+}
+
+export interface AskQuestionResponse {
+  event: SessionEvent;
+  answer: string;
+  reportedSymptoms: ReportedSymptom[];
+  allReportedSymptoms: ReportedSymptom[];
 }

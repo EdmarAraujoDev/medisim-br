@@ -26,12 +26,23 @@ export const lesionMarkerSchema = z.object({
   description: z.string().trim().min(1),
 });
 
+export const reportedSymptomSchema = z.object({
+  id: z.string().trim().min(1),
+  label: z.string().trim().min(2).max(160),
+  bodyRegion: bodyRegionSchema.nullable().optional().default(null),
+  onset: z.string().trim().max(120).nullable().optional().default(null),
+  intensity: z.string().trim().max(120).nullable().optional().default(null),
+  status: z.literal('reported'),
+  reportedAt: z.string().datetime(),
+});
+
 export const patientStateSchema = z.object({
   vitalSigns: vitalSignsSchema,
   consciousnessLevel: z.string().trim().min(1),
   generalAppearance: z.string().trim().min(1),
   evolutionNotes: z.array(z.string().trim().min(1)),
   activeLesions: z.array(lesionMarkerSchema),
+  reportedSymptoms: z.array(reportedSymptomSchema).optional(),
 });
 
 export const createSessionSchema = z.object({
@@ -59,7 +70,37 @@ export const createFindingSchema = z.object({
   observation: requiredTextField('Observação', 5, 1000),
 });
 
+export const askQuestionSchema = z.object({
+  question: requiredTextField('Pergunta ao paciente', 3, 500),
+});
+
+export const patientAgentSymptomSchema = z.object({
+  id: z.string().trim().min(1, 'Identificador do sintoma obrigatório.'),
+  label: z
+    .string()
+    .trim()
+    .min(2, 'Descrição do sintoma obrigatória.')
+    .max(160, 'Descrição do sintoma muito longa.'),
+  bodyRegion: bodyRegionSchema.nullable().optional().default(null),
+  onset: z.string().trim().max(120).nullable().optional().default(null),
+  intensity: z.string().trim().max(120).nullable().optional().default(null),
+  status: z.literal('reported', {
+    errorMap: () => ({ message: 'Status do sintoma deve ser "reported".' }),
+  }),
+});
+
+export const patientAgentResponseSchema = z.object({
+  answer: z
+    .string({ required_error: 'A resposta do paciente é obrigatória.' })
+    .trim()
+    .min(2, 'A resposta do paciente é muito curta.')
+    .max(1500, 'A resposta do paciente excedeu o limite permitido.'),
+  reportedSymptoms: z.array(patientAgentSymptomSchema).max(10),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type SessionIdParam = z.infer<typeof sessionIdParamSchema>;
 export type CreateFindingInput = z.infer<typeof createFindingSchema>;
 export type PatientStateInput = z.infer<typeof patientStateSchema>;
+export type AskQuestionInput = z.infer<typeof askQuestionSchema>;
+export type PatientAgentResponse = z.infer<typeof patientAgentResponseSchema>;

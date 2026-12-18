@@ -1,4 +1,9 @@
-import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  MessageSquare,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
 import {
   type Quality3DLevel,
   useClinicalUiStore,
@@ -13,6 +18,8 @@ const QUALITY_OPTIONS: Array<{ id: Quality3DLevel; label: string }> = [
 export function ClinicalActionBar() {
   const isExamMode = useClinicalUiStore((state) => state.isExamMode);
   const toggleExamMode = useClinicalUiStore((state) => state.toggleExamMode);
+  const isChatOpen = useClinicalUiStore((state) => state.isChatOpen);
+  const toggleChat = useClinicalUiStore((state) => state.toggleChat);
   const requestCameraReset = useClinicalUiStore(
     (state) => state.requestCameraReset,
   );
@@ -37,6 +44,20 @@ export function ClinicalActionBar() {
         >
           <Search className="h-4 w-4" aria-hidden="true" />
           Examinar
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleChat}
+          aria-pressed={isChatOpen}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+            isChatOpen
+              ? 'bg-clinical-900 text-white shadow-xs hover:bg-clinical-800'
+              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+          }`}
+        >
+          <MessageSquare className="h-4 w-4" aria-hidden="true" />
+          Conversar
         </button>
 
         <button

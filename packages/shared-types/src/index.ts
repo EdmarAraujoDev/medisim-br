@@ -1,5 +1,7 @@
 export { BODY_REGIONS, BODY_REGION_LABELS, type BodyRegion } from './body-region';
 export type {
+  AskQuestionPayload,
+  AskQuestionResponse,
   CreateFindingPayload,
   CreateSessionPayload,
   Finding,
@@ -9,6 +11,7 @@ export type {
   PatientSex,
   PatientState,
   PatientWithRecord,
+  ReportedSymptom,
   Scenario,
   ScenarioWithPatient,
   Session,

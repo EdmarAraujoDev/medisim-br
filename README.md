@@ -56,6 +56,11 @@ Se ainda não existir um arquivo `.env` na raiz, copie o exemplo:
 Copy-Item .env.example .env
 ```
 
+Variáveis do agente de paciente virtual (lidas exclusivamente pelo backend `apps/api`, nunca expostas no frontend):
+- `AI_PROVIDER`: `mock` (padrão local determinístico para demonstração sem chave externa), `openai` ou `gemini`
+- `AI_API_KEY`: chave do provedor escolhido (obrigatória para `openai` e `gemini`)
+- `AI_MODEL`: opcional (`gpt-4o-mini` para OpenAI ou `gemini-2.5-flash` para Gemini por padrão)
+
 ### 3. Subir o PostgreSQL, sincronizar o schema e rodar o seed
 
 Com o **Docker Desktop** em execução:
@@ -95,6 +100,7 @@ Acesse **`http://localhost:5173`** no navegador.
 - `POST /sessions` — Inicia uma sessão clínica e registra `SESSION_STARTED` em `session_events`.
 - `GET /sessions/:id` — Retorna o estado clínico atual, prontuário, achados e eventos da sessão.
 - `POST /sessions/:id/findings` — Valida com Zod, persiste um achado em `findings`, atualiza a evolução e registra `FINDING_RECORDED` em `session_events`.
+- `POST /sessions/:id/questions` — Envia pergunta ao agente de paciente virtual usando apenas o contexto permitido, valida a resposta com Zod, marca sintomas extraídos como `reported` e salva em `session_events` (`PATIENT_QUESTION_ASKED`).
 
 ---
 

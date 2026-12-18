@@ -1,4 +1,6 @@
 import type {
+  AskQuestionPayload,
+  AskQuestionResponse,
   CreateFindingPayload,
   CreateSessionPayload,
   Finding,
@@ -90,6 +92,19 @@ export function createFinding(
 ): Promise<Finding> {
   return apiFetch<Finding>(
     `/sessions/${encodeURIComponent(sessionId)}/findings`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function askPatientQuestion(
+  sessionId: string,
+  payload: AskQuestionPayload,
+): Promise<AskQuestionResponse> {
+  return apiFetch<AskQuestionResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/questions`,
     {
       method: 'POST',
       body: JSON.stringify(payload),

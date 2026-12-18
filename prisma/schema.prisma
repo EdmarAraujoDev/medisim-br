@@ -45,6 +45,7 @@ enum SessionEventType {
   REGION_EXAMINED
   FINDING_RECORDED
   EVOLUTION_UPDATED
+  PATIENT_QUESTION_ASKED
 }
 
 model Patient {
