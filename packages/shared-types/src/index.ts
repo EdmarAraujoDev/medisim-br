@@ -1,0 +1,20 @@
+export { BODY_REGIONS, BODY_REGION_LABELS, type BodyRegion } from './body-region';
+export type {
+  CreateFindingPayload,
+  CreateSessionPayload,
+  Finding,
+  LesionMarker,
+  Patient,
+  PatientRecord,
+  PatientSex,
+  PatientState,
+  PatientWithRecord,
+  Scenario,
+  ScenarioWithPatient,
+  Session,
+  SessionDetail,
+  SessionEvent,
+  SessionEventType,
+  SessionStatus,
+  VitalSigns,
+} from './clinical';

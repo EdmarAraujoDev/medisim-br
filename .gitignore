@@ -1,0 +1,24 @@
+# Dependências e artefatos de build
+node_modules/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+
+# Variáveis de ambiente locais
+.env
+.env.local
+.env.*.local
+
+# Logs e caches
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# Testes
+coverage/
+playwright-report/
+test-results/
+
+

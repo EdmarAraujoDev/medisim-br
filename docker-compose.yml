@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: medisim-br-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medisim}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medisim}
+      POSTGRES_DB: ${POSTGRES_DB:-medisim_br}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - medisim_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-medisim} -d ${POSTGRES_DB:-medisim_br}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  medisim_pgdata:
+    name: medisim-br-pgdata

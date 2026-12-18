@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PatientSex {
+  MASCULINO
+  FEMININO
+  OUTRO
+}
+
+enum BodyRegion {
+  HEAD
+  NECK
+  TORSO
+  LEFT_ARM
+  RIGHT_ARM
+  LEFT_FOREARM
+  RIGHT_FOREARM
+  LEFT_HAND
+  RIGHT_HAND
+  LEFT_THIGH
+  RIGHT_THIGH
+  LEFT_LEG
+  RIGHT_LEG
+  LEFT_FOOT
+  RIGHT_FOOT
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+enum SessionEventType {
+  SESSION_STARTED
+  REGION_EXAMINED
+  FINDING_RECORDED
+  EVOLUTION_UPDATED
+}
+
+model Patient {
+  id                String         @id @default(uuid()) @db.Uuid
+  name              String
+  age               Int
+  sex               PatientSex
+  medicalRecordCode String         @unique @map("medical_record_code")
+  isFictional       Boolean        @default(true) @map("is_fictional")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  record    PatientRecord?
+  scenarios Scenario[]
+  sessions  Session[]
+
+  @@map("patients")
+}
+
+model PatientRecord {
+  id              String   @id @default(uuid()) @db.Uuid
+  patientId       String   @unique @map("patient_id") @db.Uuid
+  chiefComplaint  String   @map("chief_complaint")
+  clinicalHistory String   @map("clinical_history")
+  allergies       String[]
+  medications     String[]
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@map("patient_records")
+}
+
+model Scenario {
+  id           String   @id @default(uuid()) @db.Uuid
+  patientId    String   @map("patient_id") @db.Uuid
+  slug         String   @unique
+  title        String
+  description  String
+  specialty    String
+  initialState Json     @map("initial_state")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  sessions Session[]
+
+  @@index([patientId])
+  @@map("scenarios")
+}
+
+model Session {
+  id           String        @id @default(uuid()) @db.Uuid
+  patientId    String        @map("patient_id") @db.Uuid
+  scenarioId   String        @map("scenario_id") @db.Uuid
+  status       SessionStatus @default(ACTIVE)
+  currentState Json          @map("current_state")
+  startedAt    DateTime      @default(now()) @map("started_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  endedAt      DateTime?     @map("ended_at")
+
+  patient  Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  scenario Scenario       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  events   SessionEvent[]
+  findings Finding[]
+
+  @@index([patientId])
+  @@index([scenarioId])
+  @@map("sessions")
+}
+
+model SessionEvent {
+  id          String           @id @default(uuid()) @db.Uuid
+  sessionId   String           @map("session_id") @db.Uuid
+  type        SessionEventType
+  description String
+  payload     Json?
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("session_events")
+}
+
+model Finding {
+  id          String     @id @default(uuid()) @db.Uuid
+  sessionId   String     @map("session_id") @db.Uuid
+  bodyRegion  BodyRegion @map("body_region")
+  location    String
+  size        String
+  color       String
+  shape       String
+  surface     String
+  observation String
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([bodyRegion])
+  @@map("findings")
+}

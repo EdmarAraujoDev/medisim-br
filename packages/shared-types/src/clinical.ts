@@ -1,0 +1,138 @@
+import type { BodyRegion } from './body-region';
+
+export type PatientSex = 'MASCULINO' | 'FEMININO' | 'OUTRO';
+
+export type SessionStatus = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
+
+export type SessionEventType =
+  | 'SESSION_STARTED'
+  | 'REGION_EXAMINED'
+  | 'FINDING_RECORDED'
+  | 'EVOLUTION_UPDATED';
+
+export interface Patient {
+  id: string;
+  name: string;
+  age: number;
+  sex: PatientSex;
+  medicalRecordCode: string;
+  isFictional: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PatientRecord {
+  id: string;
+  patientId: string;
+  chiefComplaint: string;
+  clinicalHistory: string;
+  allergies: string[];
+  medications: string[];
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VitalSigns {
+  bloodPressureSystolic: number;
+  bloodPressureDiastolic: number;
+  heartRate: number;
+  respiratoryRate: number;
+  temperatureCelsius: number;
+  oxygenSaturation: number;
+  painScale: number;
+  recordedAt: string;
+}
+
+export interface LesionMarker {
+  id: string;
+  bodyRegion: BodyRegion;
+  label: string;
+  positionOffset: [number, number, number];
+  radius: number;
+  colorHex: string;
+  description: string;
+}
+
+export interface PatientState {
+  vitalSigns: VitalSigns;
+  consciousnessLevel: string;
+  generalAppearance: string;
+  evolutionNotes: string[];
+  activeLesions: LesionMarker[];
+}
+
+export interface Scenario {
+  id: string;
+  patientId: string;
+  slug: string;
+  title: string;
+  description: string;
+  specialty: string;
+  initialState: PatientState;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Session {
+  id: string;
+  patientId: string;
+  scenarioId: string;
+  status: SessionStatus;
+  currentState: PatientState;
+  startedAt: string;
+  updatedAt: string;
+  endedAt: string | null;
+}
+
+export interface SessionEvent {
+  id: string;
+  sessionId: string;
+  type: SessionEventType;
+  description: string;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface Finding {
+  id: string;
+  sessionId: string;
+  bodyRegion: BodyRegion;
+  location: string;
+  size: string;
+  color: string;
+  shape: string;
+  surface: string;
+  observation: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PatientWithRecord extends Patient {
+  record: PatientRecord | null;
+}
+
+export interface ScenarioWithPatient extends Scenario {
+  patient: PatientWithRecord;
+}
+
+export interface SessionDetail extends Session {
+  patient: PatientWithRecord;
+  scenario: Scenario;
+  findings: Finding[];
+  events: SessionEvent[];
+}
+
+export interface CreateSessionPayload {
+  scenarioId: string;
+}
+
+export interface CreateFindingPayload {
+  bodyRegion: BodyRegion;
+  location: string;
+  size: string;
+  color: string;
+  shape: string;
+  surface: string;
+  observation: string;
+}
