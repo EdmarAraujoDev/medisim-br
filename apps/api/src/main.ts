@@ -2,12 +2,14 @@ import './config/load-env';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { validateBackendEnv } from './config/env.validation';
 
 async function bootstrap(): Promise<void> {
+  const env = validateBackendEnv(process.env);
   const app = await NestFactory.create(AppModule);
 
-  const corsOrigins = process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',')
+  const corsOrigins = env.CORS_ORIGIN
+    ? env.CORS_ORIGIN.split(',')
         .map((origin) => origin.trim())
         .filter(Boolean)
     : ['http://localhost:5173', 'http://127.0.0.1:5173'];
@@ -18,8 +20,7 @@ async function bootstrap(): Promise<void> {
     credentials: true,
   });
 
-  const port = Number(process.env.PORT ?? 3000);
-  await app.listen(port);
+  await app.listen(env.PORT);
 }
 
 void bootstrap();

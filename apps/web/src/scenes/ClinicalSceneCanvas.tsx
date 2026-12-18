@@ -1,58 +1,57 @@
-import { Suspense, useMemo, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { ChevronDown, Eye, Loader2 } from 'lucide-react';
 import {
   BODY_REGION_LABELS,
   type BodyRegion,
   type SessionDetail,
 } from '@medisim/shared-types';
-import {
-  type Quality3DLevel,
-  useClinicalUiStore,
-} from '../stores/clinical-ui.store';
+import { useClinicalUiStore } from '../stores/clinical-ui.store';
 import {
   ClinicalCameraControls,
   DEFAULT_CAMERA_POSITION,
 } from './ClinicalCameraControls';
 import { ClinicalRoomAndStretcher } from './ClinicalRoomAndStretcher';
+import { DevPerformanceHud } from './DevPerformanceMonitor';
 import { HumanoidPatient } from './HumanoidPatient';
 import { MultiparametricMonitor3D } from './MultiparametricMonitor3D';
 import { WebGL2Fallback } from './WebGL2Fallback';
-import { CLICKABLE_HUMANOID_REGIONS } from './scene-resources';
+import {
+  type QualityProfileSettings,
+  getQualityProfile,
+} from './quality-profiles';
+import {
+  CLICKABLE_HUMANOID_REGIONS,
+  disposeSharedSceneResources,
+} from './scene-resources';
 import { detectWebGL2Support } from './webgl-support';
 
 interface ClinicalSceneCanvasProps {
   session: SessionDetail;
 }
 
-const QUALITY_CONFIG: Record<
-  Quality3DLevel,
-  { dpr: [number, number]; shadows: boolean; shadowMapSize: number; label: string }
-> = {
-  economica: {
-    dpr: [1, 1],
-    shadows: false,
-    shadowMapSize: 512,
-    label: 'Econômica',
-  },
-  equilibrada: {
-    dpr: [1, 1.5],
-    shadows: true,
-    shadowMapSize: 1024,
-    label: 'Equilibrada',
-  },
-  alta: {
-    dpr: [1, 2],
-    shadows: true,
-    shadowMapSize: 2048,
-    label: 'Alta',
-  },
-};
+function QualitySyncController({
+  profile,
+}: {
+  profile: QualityProfileSettings;
+}) {
+  const { gl, setDpr, invalidate } = useThree();
+
+  useEffect(() => {
+    setDpr(profile.dpr);
+    gl.shadowMap.enabled = profile.shadows;
+    gl.toneMappingExposure = profile.toneMappingExposure;
+    invalidate();
+  }, [gl, invalidate, profile, setDpr]);
+
+  return null;
+}
 
 export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
   const isWebGL2Available = useMemo(() => detectWebGL2Support(), []);
   const [isSceneReady, setIsSceneReady] = useState(false);
   const [isRegionMenuOpen, setIsRegionMenuOpen] = useState(false);
+  const devHudRef = useRef<HTMLDivElement | null>(null);
 
   const isExamMode = useClinicalUiStore((state) => state.isExamMode);
   const quality3D = useClinicalUiStore((state) => state.quality3D);
@@ -66,7 +65,13 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
     [session.findings],
   );
 
-  const qualitySettings = QUALITY_CONFIG[quality3D];
+  const qualitySettings = getQualityProfile(quality3D);
+
+  useEffect(() => {
+    return () => {
+      disposeSharedSceneResources();
+    };
+  }, []);
 
   if (!isWebGL2Available) {
     return (
@@ -172,9 +177,8 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
             far: 40,
           }}
           gl={{
-            antialias: quality3D !== 'economica',
-            powerPreference:
-              quality3D === 'economica' ? 'low-power' : 'high-performance',
+            antialias: qualitySettings.antialias,
+            powerPreference: qualitySettings.powerPreference,
           }}
           onCreated={() => setIsSceneReady(true)}
         >
@@ -200,6 +204,11 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
             color="#e0f2fe"
           />
 
+          <QualitySyncController profile={qualitySettings} />
+          {import.meta.env.DEV ? (
+            <DevPerformanceHud outputRef={devHudRef} />
+          ) : null}
+
           <Suspense fallback={null}>
             <ClinicalRoomAndStretcher />
             <MultiparametricMonitor3D
@@ -218,7 +227,7 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
         </Canvas>
       </div>
 
-      {/* Legenda discreta inferior */}
+      {/* Legenda discreta inferior + monitor de FPS/memória apenas em DEV */}
       <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
         <div className="inline-flex items-center gap-3 rounded-full border border-slate-200/90 bg-white/90 px-3 py-1 shadow-xs">
           <span className="inline-flex items-center gap-1.5">
@@ -234,9 +243,21 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
             Com achado registrado
           </span>
         </div>
-        <span className="hidden rounded-full border border-slate-200/90 bg-white/90 px-3 py-1 shadow-xs sm:inline">
-          Arraste para girar • Scroll para zoom
-        </span>
+
+        <div className="flex items-center gap-2">
+          {import.meta.env.DEV ? (
+            <div
+              ref={devHudRef}
+              aria-label="Monitor de desempenho 3D em desenvolvimento"
+              className="rounded-full border border-slate-300/80 bg-slate-900/85 px-2.5 py-1 font-mono text-[10px] text-emerald-300 shadow-xs"
+            >
+              DEV 3D • aguardando frames...
+            </div>
+          ) : null}
+          <span className="hidden rounded-full border border-slate-200/90 bg-white/90 px-3 py-1 shadow-xs sm:inline">
+            Arraste para girar • Scroll para zoom
+          </span>
+        </div>
       </div>
     </main>
   );

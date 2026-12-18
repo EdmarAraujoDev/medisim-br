@@ -141,4 +141,21 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-O teste em [`tests/clinical-flow.spec.ts`](./tests/clinical-flow.spec.ts) abre a aplicação, valida o carregamento do prontuário de Roberto Almeida, registra um achado na Ficha de Observação, recarrega a página (`F5`) e confirma a persistência do achado e ausência de erros no console.
+O teste em [`tests/clinical-flow.spec.ts`](./tests/clinical-flow.spec.ts) percorre o fluxo completo: iniciar sessão do Roberto Almeida -> conversar com o paciente virtual -> examinar lesão e validar persistência após `F5` -> solicitar exame laboratorial -> administrar medicação e intervenção seguras -> diagnosticar e encerrar -> validar o relatório final de avaliação sem erros no console.
+
+---
+
+## Otimização 3D e Deploy em Produção
+
+### Pipeline 3D (`apps/web/src/scenes/`)
+- **Loader GLB:** [`gltf-loader.ts`](./apps/web/src/scenes/gltf-loader.ts) pronto para modelos `.glb` com compressão **Draco** (`/decoders/draco/`), **Meshopt** e texturas **KTX2** (`/decoders/basis/`) / WebP, além de `disposeObject3D()` e `disposeSharedSceneResources()` na desmontagem da cena.
+- **Perfis de Qualidade:** [`quality-profiles.ts`](./apps/web/src/scenes/quality-profiles.ts) ajusta DPR, sombras, resolução de shadow map e antialiasing nos perfis **Econômica**, **Equilibrada** e **Alta**, mantendo `frameloop="demand"`.
+- **Monitor em Desenvolvimento:** [`DevPerformanceMonitor.tsx`](./apps/web/src/scenes/DevPerformanceMonitor.tsx) exibe métricas discretas de FPS sob demanda, geometrias, texturas e heap apenas quando `import.meta.env.DEV` está ativo.
+
+### Publicação (Vercel + Render / Railway)
+- **Frontend (`apps/web`) na Vercel:** configurado em [`apps/web/vercel.json`](./apps/web/vercel.json). Defina o Root Directory como `apps/web` e configure a variável de ambiente `VITE_API_URL` apontando para a URL pública da API.
+- **Backend (`apps/api`) no Render ou Railway:** utilize [`apps/api/Dockerfile`](./apps/api/Dockerfile) (contexto de build na raiz do repositório) e configure `DATABASE_URL`, `CORS_ORIGIN`, `AI_PROVIDER` e `AI_API_KEY` (validados na inicialização por [`env.validation.ts`](./apps/api/src/config/env.validation.ts)).
+  - Teste local do build Docker da API:
+    ```powershell
+    docker build -f apps/api/Dockerfile -t medisim-br-api .
+    ```

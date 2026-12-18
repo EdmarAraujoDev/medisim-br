@@ -224,3 +224,22 @@ export function getSharedSceneGeometries(): SharedSceneGeometries {
 
   return cachedGeometries;
 }
+
+/**
+ * Descarta todas as geometrias e materiais compartilhados ao desmontar a cena 3D.
+ */
+export function disposeSharedSceneResources(): void {
+  if (cachedGeometries) {
+    for (const geometry of Object.values(cachedGeometries) as THREE.BufferGeometry[]) {
+      geometry.dispose();
+    }
+    cachedGeometries = null;
+  }
+
+  if (cachedMaterials) {
+    for (const material of Object.values(cachedMaterials) as THREE.Material[]) {
+      material.dispose();
+    }
+    cachedMaterials = null;
+  }
+}
