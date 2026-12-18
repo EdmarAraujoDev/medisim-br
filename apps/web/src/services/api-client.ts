@@ -1,5 +1,7 @@
 import type {
+  CreateFindingPayload,
   CreateSessionPayload,
+  Finding,
   PatientWithRecord,
   ScenarioWithPatient,
   SessionDetail,
@@ -80,4 +82,17 @@ export function createSession(
 
 export function fetchSession(sessionId: string): Promise<SessionDetail> {
   return apiFetch<SessionDetail>(`/sessions/${encodeURIComponent(sessionId)}`);
+}
+
+export function createFinding(
+  sessionId: string,
+  payload: CreateFindingPayload,
+): Promise<Finding> {
+  return apiFetch<Finding>(
+    `/sessions/${encodeURIComponent(sessionId)}/findings`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
 }

@@ -1,14 +1,20 @@
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { ClinicalHeader } from './components/ClinicalHeader';
 import { ClinicalActionBar } from './features/action-bar/ClinicalActionBar';
+import { ObservationSheetModal } from './features/findings/ObservationSheetModal';
 import { PatientRecordPanel } from './features/patient-record/PatientRecordPanel';
 import { VitalSignsPanel } from './features/vitals/VitalSignsPanel';
-import { SceneViewportPlaceholder } from './scenes/SceneViewportPlaceholder';
+import { ClinicalSceneCanvas } from './scenes/ClinicalSceneCanvas';
 import { useClinicalSession } from './services/use-clinical-session';
+import { useClinicalUiStore } from './stores/clinical-ui.store';
 
 export function App() {
   const { session, isLoading, isError, errorMessage, retry } =
     useClinicalSession();
+  const selectedRegion = useClinicalUiStore((state) => state.selectedRegion);
+  const setSelectedRegion = useClinicalUiStore(
+    (state) => state.setSelectedRegion,
+  );
 
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
@@ -64,10 +70,17 @@ export function App() {
         <>
           <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[340px_1fr_320px] lg:overflow-hidden">
             <PatientRecordPanel session={session} />
-            <SceneViewportPlaceholder session={session} />
+            <ClinicalSceneCanvas session={session} />
             <VitalSignsPanel session={session} />
           </div>
           <ClinicalActionBar />
+          {selectedRegion ? (
+            <ObservationSheetModal
+              sessionId={session.id}
+              selectedRegion={selectedRegion}
+              onClose={() => setSelectedRegion(null)}
+            />
+          ) : null}
         </>
       ) : null}
     </div>

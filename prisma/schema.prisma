@@ -17,6 +17,9 @@ enum BodyRegion {
   HEAD
   NECK
   TORSO
+  CHEST
+  ABDOMEN
+  BACK
   LEFT_ARM
   RIGHT_ARM
   LEFT_FOREARM
