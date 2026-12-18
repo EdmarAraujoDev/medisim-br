@@ -4,8 +4,10 @@ import {
   bodyRegionSchema,
   createFindingSchema,
   createSessionSchema,
+  examinationTemplateSchema,
   patientAgentResponseSchema,
   patientStateSchema,
+  requestExaminationSchema,
   sessionIdParamSchema,
 } from './clinical.schemas';
 
@@ -107,6 +109,32 @@ describe('Schemas clínicos (packages/validators)', () => {
             status: 'reported',
           },
         ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('valida solicitação e template de exames complementares', () => {
+    expect(
+      requestExaminationSchema.safeParse({ examinationCode: 'HEMOGRAMA' })
+        .success,
+    ).toBe(true);
+    expect(
+      requestExaminationSchema.safeParse({ examinationCode: '' }).success,
+    ).toBe(false);
+    expect(
+      examinationTemplateSchema.safeParse({
+        structuredData: [
+          {
+            parameter: 'Hemoglobina',
+            value: '14,3',
+            unit: 'g/dL',
+            referenceRange: '13,5 a 17,5',
+            flag: 'NORMAL',
+          },
+        ],
+        imageUrl: null,
+        imageAlt: null,
+        reportText: 'Laudo fictício sem alterações.',
       }).success,
     ).toBe(true);
   });

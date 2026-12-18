@@ -46,6 +46,18 @@ enum SessionEventType {
   FINDING_RECORDED
   EVOLUTION_UPDATED
   PATIENT_QUESTION_ASKED
+  EXAMINATION_REQUESTED
+}
+
+enum ExaminationCategory {
+  LABORATORY
+  IMAGING
+  CARDIOLOGY
+}
+
+enum ExaminationRequestStatus {
+  PROCESSING
+  COMPLETED
 }
 
 model Patient {
@@ -92,8 +104,9 @@ model Scenario {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient  Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
   sessions Session[]
+  examinations Examination[]
 
   @@index([patientId])
   @@map("scenarios")
@@ -109,10 +122,11 @@ model Session {
   updatedAt    DateTime      @updatedAt @map("updated_at")
   endedAt      DateTime?     @map("ended_at")
 
-  patient  Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  scenario Scenario       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
-  events   SessionEvent[]
-  findings Finding[]
+  patient            Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  scenario           Scenario            @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  events             SessionEvent[]
+  findings           Finding[]
+  examinationResults ExaminationResult[]
 
   @@index([patientId])
   @@index([scenarioId])
@@ -151,4 +165,45 @@ model Finding {
   @@index([sessionId, createdAt])
   @@index([bodyRegion])
   @@map("findings")
+}
+
+model Examination {
+  id                String              @id @default(uuid()) @db.Uuid
+  scenarioId        String              @map("scenario_id") @db.Uuid
+  code              String
+  name              String
+  category          ExaminationCategory
+  description       String
+  processingDelayMs Int                 @default(1200) @map("processing_delay_ms")
+  resultTemplate    Json                @map("result_template")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  scenario Scenario            @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  results  ExaminationResult[]
+
+  @@unique([scenarioId, code])
+  @@index([scenarioId])
+  @@map("examinations")
+}
+
+model ExaminationResult {
+  id             String                   @id @default(uuid()) @db.Uuid
+  sessionId      String                   @map("session_id") @db.Uuid
+  examinationId  String                   @map("examination_id") @db.Uuid
+  status         ExaminationRequestStatus @default(PROCESSING)
+  availableAt    DateTime                 @map("available_at")
+  structuredData Json?                    @map("structured_data")
+  imageUrl       String?                  @map("image_url")
+  imageAlt       String?                  @map("image_alt")
+  reportText     String?                  @map("report_text")
+  requestedAt    DateTime                 @default(now()) @map("requested_at")
+  completedAt    DateTime?                @map("completed_at")
+
+  session     Session     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, examinationId])
+  @@index([sessionId, requestedAt])
+  @@map("examination_results")
 }

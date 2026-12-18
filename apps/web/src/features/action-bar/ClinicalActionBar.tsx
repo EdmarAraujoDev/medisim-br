@@ -1,4 +1,5 @@
 import {
+  FlaskConical,
   MessageSquare,
   RotateCcw,
   Search,
@@ -20,6 +21,12 @@ export function ClinicalActionBar() {
   const toggleExamMode = useClinicalUiStore((state) => state.toggleExamMode);
   const isChatOpen = useClinicalUiStore((state) => state.isChatOpen);
   const toggleChat = useClinicalUiStore((state) => state.toggleChat);
+  const isExamCatalogOpen = useClinicalUiStore(
+    (state) => state.isExamCatalogOpen,
+  );
+  const toggleExamCatalog = useClinicalUiStore(
+    (state) => state.toggleExamCatalog,
+  );
   const requestCameraReset = useClinicalUiStore(
     (state) => state.requestCameraReset,
   );
@@ -58,6 +65,20 @@ export function ClinicalActionBar() {
         >
           <MessageSquare className="h-4 w-4" aria-hidden="true" />
           Conversar
+        </button>
+
+        <button
+          type="button"
+          onClick={toggleExamCatalog}
+          aria-pressed={isExamCatalogOpen}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+            isExamCatalogOpen
+              ? 'bg-clinical-900 text-white shadow-xs hover:bg-clinical-800'
+              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+          }`}
+        >
+          <FlaskConical className="h-4 w-4" aria-hidden="true" />
+          Solicitar exames
         </button>
 
         <button

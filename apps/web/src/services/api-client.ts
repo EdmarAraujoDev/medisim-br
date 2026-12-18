@@ -3,8 +3,11 @@ import type {
   AskQuestionResponse,
   CreateFindingPayload,
   CreateSessionPayload,
+  ExaminationCatalogItem,
+  ExaminationResultDto,
   Finding,
   PatientWithRecord,
+  RequestExaminationPayload,
   ScenarioWithPatient,
   SessionDetail,
 } from '@medisim/shared-types';
@@ -105,6 +108,35 @@ export function askPatientQuestion(
 ): Promise<AskQuestionResponse> {
   return apiFetch<AskQuestionResponse>(
     `/sessions/${encodeURIComponent(sessionId)}/questions`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchExaminationCatalog(
+  sessionId: string,
+): Promise<ExaminationCatalogItem[]> {
+  return apiFetch<ExaminationCatalogItem[]>(
+    `/sessions/${encodeURIComponent(sessionId)}/examinations/catalog`,
+  );
+}
+
+export function fetchRequestedExaminations(
+  sessionId: string,
+): Promise<ExaminationResultDto[]> {
+  return apiFetch<ExaminationResultDto[]>(
+    `/sessions/${encodeURIComponent(sessionId)}/examinations`,
+  );
+}
+
+export function requestExamination(
+  sessionId: string,
+  payload: RequestExaminationPayload,
+): Promise<ExaminationResultDto> {
+  return apiFetch<ExaminationResultDto>(
+    `/sessions/${encodeURIComponent(sessionId)}/examinations`,
     {
       method: 'POST',
       body: JSON.stringify(payload),

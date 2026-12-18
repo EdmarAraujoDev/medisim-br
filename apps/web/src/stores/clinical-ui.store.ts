@@ -7,20 +7,27 @@ export type RecordTabId =
   | 'alergias_medicacoes'
   | 'achados';
 
+export type RightPanelTabId = 'vitais' | 'exames';
+
 export type Quality3DLevel = 'economica' | 'equilibrada' | 'alta';
 
 interface ClinicalUiState {
   activeRecordTab: RecordTabId;
+  activeRightTab: RightPanelTabId;
   isExamMode: boolean;
   isChatOpen: boolean;
+  isExamCatalogOpen: boolean;
   quality3D: Quality3DLevel;
   cameraResetTick: number;
   selectedRegion: BodyRegion | null;
   setActiveRecordTab: (tab: RecordTabId) => void;
+  setActiveRightTab: (tab: RightPanelTabId) => void;
   toggleExamMode: () => void;
   setExamMode: (enabled: boolean) => void;
   toggleChat: () => void;
   setChatOpen: (open: boolean) => void;
+  toggleExamCatalog: () => void;
+  setExamCatalogOpen: (open: boolean) => void;
   setQuality3D: (quality: Quality3DLevel) => void;
   requestCameraReset: () => void;
   setSelectedRegion: (region: BodyRegion | null) => void;
@@ -28,16 +35,22 @@ interface ClinicalUiState {
 
 export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
   activeRecordTab: 'identificacao',
+  activeRightTab: 'vitais',
   isExamMode: true,
   isChatOpen: false,
+  isExamCatalogOpen: false,
   quality3D: 'equilibrada',
   cameraResetTick: 0,
   selectedRegion: null,
   setActiveRecordTab: (activeRecordTab) => set({ activeRecordTab }),
+  setActiveRightTab: (activeRightTab) => set({ activeRightTab }),
   toggleExamMode: () => set((state) => ({ isExamMode: !state.isExamMode })),
   setExamMode: (isExamMode) => set({ isExamMode }),
   toggleChat: () => set((state) => ({ isChatOpen: !state.isChatOpen })),
   setChatOpen: (isChatOpen) => set({ isChatOpen }),
+  toggleExamCatalog: () =>
+    set((state) => ({ isExamCatalogOpen: !state.isExamCatalogOpen })),
+  setExamCatalogOpen: (isExamCatalogOpen) => set({ isExamCatalogOpen }),
   setQuality3D: (quality3D) => set({ quality3D }),
   requestCameraReset: () =>
     set((state) => ({ cameraResetTick: state.cameraResetTick + 1 })),

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-label="Radiografia fictícia de tórax em PA">
+  <defs>
+    <radialGradient id="chestGlow" cx="50%" cy="48%" r="52%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="65%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </radialGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#chestGlow)" />
+  <g stroke="#94a3b8" stroke-opacity="0.35" fill="none">
+    <!-- Coluna vertebral -->
+    <rect x="308" y="45" width="24" height="360" rx="6" fill="#64748b" fill-opacity="0.22" stroke-opacity="0.45" />
+    <!-- Clavículas -->
+    <path d="M180 118 Q250 94 308 112" stroke-width="8" stroke-opacity="0.55" />
+    <path d="M460 118 Q390 94 332 112" stroke-width="8" stroke-opacity="0.55" />
+    <!-- Campos pulmonares -->
+    <path d="M296 116 C225 112 152 175 148 310 C148 352 215 362 292 342 Z" fill="#020617" fill-opacity="0.58" stroke="#cbd5e1" stroke-opacity="0.25" stroke-width="2" />
+    <path d="M344 116 C415 112 488 175 492 310 C492 352 425 362 348 342 Z" fill="#020617" fill-opacity="0.58" stroke="#cbd5e1" stroke-opacity="0.25" stroke-width="2" />
+    <!-- Arcos costais -->
+    <path d="M170 155 Q245 140 296 160" stroke-width="5" />
+    <path d="M160 192 Q245 176 296 198" stroke-width="5" />
+    <path d="M154 230 Q242 214 296 236" stroke-width="5" />
+    <path d="M152 268 Q240 252 296 274" stroke-width="5" />
+    <path d="M156 306 Q236 290 294 312" stroke-width="5" />
+    <path d="M470 155 Q395 140 344 160" stroke-width="5" />
+    <path d="M480 192 Q395 176 344 198" stroke-width="5" />
+    <path d="M486 230 Q398 214 344 236" stroke-width="5" />
+    <path d="M488 268 Q400 252 344 274" stroke-width="5" />
+    <path d="M484 306 Q404 290 346 312" stroke-width="5" />
+  </g>
+  <!-- Silhueta cardíaca -->
+  <path d="M308 210 C282 225 278 295 304 335 C330 355 385 352 396 322 C406 292 380 228 340 212 Z" fill="#94a3b8" fill-opacity="0.34" stroke="#cbd5e1" stroke-opacity="0.45" stroke-width="2" />
+  <!-- Metadados simulados -->
+  <text x="24" y="34" fill="#cbd5e1" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600">RX TÓRAX PA • MEDISIM BR</text>
+  <text x="24" y="54" fill="#94a3b8" font-family="Inter, Arial, sans-serif" font-size="11">IMAGEM ILUSTRATIVA FICTÍCIA (USO EDUCACIONAL)</text>
+  <text x="596" y="458" fill="#cbd5e1" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" text-anchor="end">D</text>
+</svg>

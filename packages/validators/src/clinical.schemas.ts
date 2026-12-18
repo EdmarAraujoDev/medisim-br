@@ -98,9 +98,33 @@ export const patientAgentResponseSchema = z.object({
   reportedSymptoms: z.array(patientAgentSymptomSchema).max(10),
 });
 
+export const labResultRowSchema = z.object({
+  parameter: z.string().trim().min(1),
+  value: z.string().trim().min(1),
+  unit: z.string().trim(),
+  referenceRange: z.string().trim().min(1),
+  flag: z.enum(['NORMAL', 'HIGH', 'LOW']),
+});
+
+export const examinationTemplateSchema = z.object({
+  structuredData: z.array(labResultRowSchema).nullable(),
+  imageUrl: z.string().trim().min(1).nullable(),
+  imageAlt: z.string().trim().min(1).nullable(),
+  reportText: z.string().trim().min(5),
+});
+
+export const requestExaminationSchema = z.object({
+  examinationCode: z
+    .string({ required_error: 'O código do exame é obrigatório.' })
+    .trim()
+    .min(2, 'O código do exame é inválido.')
+    .max(60, 'O código do exame excedeu o tamanho máximo.'),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type SessionIdParam = z.infer<typeof sessionIdParamSchema>;
 export type CreateFindingInput = z.infer<typeof createFindingSchema>;
 export type PatientStateInput = z.infer<typeof patientStateSchema>;
 export type AskQuestionInput = z.infer<typeof askQuestionSchema>;
 export type PatientAgentResponse = z.infer<typeof patientAgentResponseSchema>;
+export type RequestExaminationInput = z.infer<typeof requestExaminationSchema>;

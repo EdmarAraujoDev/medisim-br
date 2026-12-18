@@ -101,6 +101,9 @@ Acesse **`http://localhost:5173`** no navegador.
 - `GET /sessions/:id` — Retorna o estado clínico atual, prontuário, achados e eventos da sessão.
 - `POST /sessions/:id/findings` — Valida com Zod, persiste um achado em `findings`, atualiza a evolução e registra `FINDING_RECORDED` em `session_events`.
 - `POST /sessions/:id/questions` — Envia pergunta ao agente de paciente virtual usando apenas o contexto permitido, valida a resposta com Zod, marca sintomas extraídos como `reported` e salva em `session_events` (`PATIENT_QUESTION_ASKED`).
+- `GET /sessions/:id/examinations/catalog` — Lista exames disponíveis no cenário (sem expor os resultados antecipadamente).
+- `POST /sessions/:id/examinations` — Verifica disponibilidade no cenário, solicita o exame para a sessão com tempo de processamento simulado e registra `EXAMINATION_REQUESTED` em `session_events`.
+- `GET /sessions/:id/examinations` — Retorna apenas os exames já solicitados na sessão (liberando tabelas laboratoriais, imagens e laudos após o processamento).
 
 ---
 

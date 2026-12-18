@@ -9,7 +9,14 @@ export type SessionEventType =
   | 'REGION_EXAMINED'
   | 'FINDING_RECORDED'
   | 'EVOLUTION_UPDATED'
-  | 'PATIENT_QUESTION_ASKED';
+  | 'PATIENT_QUESTION_ASKED'
+  | 'EXAMINATION_REQUESTED';
+
+export type ExaminationCategory = 'LABORATORY' | 'IMAGING' | 'CARDIOLOGY';
+
+export type ExaminationRequestStatus = 'PROCESSING' | 'COMPLETED';
+
+export type ExaminationParameterFlag = 'NORMAL' | 'HIGH' | 'LOW';
 
 export interface Patient {
   id: string;
@@ -158,4 +165,50 @@ export interface AskQuestionResponse {
   answer: string;
   reportedSymptoms: ReportedSymptom[];
   allReportedSymptoms: ReportedSymptom[];
+}
+
+export interface LabResultRow {
+  parameter: string;
+  value: string;
+  unit: string;
+  referenceRange: string;
+  flag: ExaminationParameterFlag;
+}
+
+export interface ExaminationTemplatePayload {
+  structuredData: LabResultRow[] | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  reportText: string;
+}
+
+export interface ExaminationCatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  category: ExaminationCategory;
+  description: string;
+  processingDelayMs: number;
+  alreadyRequested?: boolean;
+}
+
+export interface ExaminationResultDto {
+  id: string;
+  sessionId: string;
+  examinationId: string;
+  code: string;
+  name: string;
+  category: ExaminationCategory;
+  status: ExaminationRequestStatus;
+  availableAt: string;
+  requestedAt: string;
+  completedAt: string | null;
+  structuredData: LabResultRow[] | null;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  reportText: string | null;
+}
+
+export interface RequestExaminationPayload {
+  examinationCode: string;
 }

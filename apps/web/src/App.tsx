@@ -1,6 +1,7 @@
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { ClinicalHeader } from './components/ClinicalHeader';
 import { ClinicalActionBar } from './features/action-bar/ClinicalActionBar';
+import { ExaminationCatalogModal } from './features/examinations/ExaminationCatalogModal';
 import { ObservationSheetModal } from './features/findings/ObservationSheetModal';
 import { PatientChatPanel } from './features/patient-chat/PatientChatPanel';
 import { PatientRecordPanel } from './features/patient-record/PatientRecordPanel';
@@ -18,6 +19,12 @@ export function App() {
   );
   const isChatOpen = useClinicalUiStore((state) => state.isChatOpen);
   const setChatOpen = useClinicalUiStore((state) => state.setChatOpen);
+  const isExamCatalogOpen = useClinicalUiStore(
+    (state) => state.isExamCatalogOpen,
+  );
+  const setExamCatalogOpen = useClinicalUiStore(
+    (state) => state.setExamCatalogOpen,
+  );
 
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
@@ -81,6 +88,11 @@ export function App() {
             session={session}
             isOpen={isChatOpen}
             onClose={() => setChatOpen(false)}
+          />
+          <ExaminationCatalogModal
+            sessionId={session.id}
+            isOpen={isExamCatalogOpen}
+            onClose={() => setExamCatalogOpen(false)}
           />
           {selectedRegion ? (
             <ObservationSheetModal

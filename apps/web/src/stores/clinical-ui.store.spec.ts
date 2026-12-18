@@ -5,8 +5,10 @@ describe('useClinicalUiStore', () => {
   beforeEach(() => {
     useClinicalUiStore.setState({
       activeRecordTab: 'identificacao',
+      activeRightTab: 'vitais',
       isExamMode: true,
       isChatOpen: false,
+      isExamCatalogOpen: false,
       quality3D: 'equilibrada',
       cameraResetTick: 0,
       selectedRegion: null,
@@ -20,16 +22,20 @@ describe('useClinicalUiStore', () => {
     );
   });
 
-  it('alterna modo examinar, painel de chat, qualidade 3D e reset de câmera', () => {
+  it('alterna modo examinar, painel de chat, catálogo/aba de exames, qualidade 3D e reset de câmera', () => {
     const store = useClinicalUiStore.getState();
     store.toggleExamMode();
     store.toggleChat();
+    store.toggleExamCatalog();
+    store.setActiveRightTab('exames');
     store.setQuality3D('alta');
     store.requestCameraReset();
 
     const next = useClinicalUiStore.getState();
     expect(next.isExamMode).toBe(false);
     expect(next.isChatOpen).toBe(true);
+    expect(next.isExamCatalogOpen).toBe(true);
+    expect(next.activeRightTab).toBe('exames');
     expect(next.quality3D).toBe('alta');
     expect(next.cameraResetTick).toBe(1);
   });
