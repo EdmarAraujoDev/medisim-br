@@ -8,6 +8,7 @@ export {
   diagnosisSchema,
   dischargeDecisionSchema,
   dischargeSchema,
+  equipmentIdParamSchema,
   evaluationCriteriaSchema,
   examinationTemplateSchema,
   labResultRowSchema,
@@ -21,6 +22,7 @@ export {
   scenarioRulesSchema,
   sessionIdParamSchema,
   simulationStepSchema,
+  useEquipmentSchema,
   vitalSignsSchema,
   type AdministerMedicationInput,
   type AskQuestionInput,
@@ -34,4 +36,5 @@ export {
   type RequestExaminationInput,
   type SessionIdParam,
   type SimulationStepInput,
+  type UseEquipmentInput,
 } from './clinical.schemas';

@@ -7,6 +7,7 @@ import type {
   CreateSessionPayload,
   DiagnosisPayload,
   DischargePayload,
+  EquipmentItemDto,
   EvaluationReportDto,
   ExaminationCatalogItem,
   ExaminationResultDto,
@@ -22,6 +23,8 @@ import type {
   SessionDetail,
   SimulationStepPayload,
   SimulationStepResponse,
+  UseEquipmentPayload,
+  UseEquipmentResponse,
 } from '@medisim/shared-types';
 
 const DEFAULT_API_URL = 'http://localhost:3000';
@@ -250,5 +253,27 @@ export function fetchEvaluationReport(
 ): Promise<EvaluationReportDto> {
   return apiFetch<EvaluationReportDto>(
     `/sessions/${encodeURIComponent(sessionId)}/evaluation`,
+  );
+}
+
+export function fetchSessionEquipments(
+  sessionId: string,
+): Promise<EquipmentItemDto[]> {
+  return apiFetch<EquipmentItemDto[]>(
+    `/sessions/${encodeURIComponent(sessionId)}/equipments`,
+  );
+}
+
+export function useSessionEquipment(
+  sessionId: string,
+  equipmentIdOrCode: string,
+  payload: UseEquipmentPayload = {},
+): Promise<UseEquipmentResponse> {
+  return apiFetch<UseEquipmentResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/equipments/${encodeURIComponent(equipmentIdOrCode)}/use`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
   );
 }

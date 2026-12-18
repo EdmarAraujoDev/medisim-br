@@ -57,8 +57,11 @@ describe('Pipeline 3D (gltf-loader, quality-profiles, dispose)', () => {
       'alta',
     ]);
     expect(getQualityProfile('economica').shadows).toBe(false);
-    expect(getQualityProfile('economica').dpr).toEqual([1, 1]);
+    expect(getQualityProfile('economica').dpr).toBe(1);
+    expect(getQualityProfile('economica').antialias).toBe(true);
     expect(getQualityProfile('equilibrada').shadowMapSize).toBe(1024);
+    expect(getQualityProfile('equilibrada').dpr).toEqual([1, 1.5]);
+    expect(getQualityProfile('equilibrada').toneMappingExposure).toBe(1.0);
     expect(getQualityProfile('alta').shadowMapSize).toBe(2048);
     expect(getQualityProfile('alta').dpr).toEqual([1, 2]);
   });

@@ -26,14 +26,24 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     await expect(page.getByText('Roberto Almeida').first()).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByText(/52 anos/)).toBeVisible();
+    await expect(page.getByText(/52 anos/).first()).toBeVisible();
     await expect(page.getByText('MED-2026-0001').first()).toBeVisible();
+    await expect(page.getByText('128/82')).toBeVisible();
+
+    // Abre o Fichário (Prontuário) para conferir abas coloridas e queixa principal
+    await page.getByRole('button', { name: 'Prontuário' }).click();
+    const recordDialog = page.getByRole('dialog', {
+      name: 'Fichário do prontuário do paciente',
+    });
+    await expect(recordDialog).toBeVisible();
     await expect(
-      page.getByText(
+      recordDialog.getByText(
         /Lesão cutânea avermelhada e descamativa no antebraço direito/,
       ),
     ).toBeVisible();
-    await expect(page.getByText('128/82')).toBeVisible();
+    await recordDialog
+      .getByRole('button', { name: 'Fechar prontuário' })
+      .click();
 
     const storedSessionId = await page.evaluate(() =>
       window.localStorage.getItem('medisim_br_active_session_id'),
@@ -75,7 +85,14 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     // 3. Examinar lesão no Braço direito, salvar achado e confirmar persistência após F5
     const regionsButton = page.getByRole('button', { name: 'Regiões' });
     if (await regionsButton.isVisible()) {
-      await expect(page.locator('canvas')).toBeVisible();
+      await expect(
+        page
+          .getByRole('main', { name: 'Cena clínica 3D interativa' })
+          .locator('canvas'),
+      ).toBeVisible();
+      await expect(
+        page.getByLabel('Traçado visual de ECG Derivação II'),
+      ).toBeVisible();
       await regionsButton.click();
       await page.getByRole('menuitem', { name: 'Braço direito' }).click();
     } else {
@@ -106,16 +123,58 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     expect((await findingResponsePromise).status()).toBe(201);
     await expect(findingDialog).toBeHidden();
 
-    // Recarrega (F5) para validar persistência de sessão, conversa e achado
+    // Alterna aparelho de monitoramento (Oxímetro) para validar persistência após F5
+    await page.getByRole('button', { name: 'Monitoramento' }).click();
+    const monitoringDialog = page.getByRole('dialog', {
+      name: 'Monitoramento e acessórios 3D',
+    });
+    const eqResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/equipments/') &&
+        res.url().includes('/use') &&
+        res.request().method() === 'POST',
+    );
+    await monitoringDialog
+      .getByRole('button', { name: /Oxímetro de Pulso Digital/ })
+      .click();
+    expect((await eqResponsePromise).status()).toBe(201);
+    await expect(
+      monitoringDialog.getByRole('button', {
+        name: /Oxímetro de Pulso Digital.*Ativo/,
+      }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Monitoramento' }).click();
+
+    // Recarrega (F5) para validar persistência de sessão, aparelhos, conversa e achado
     await page.reload();
     await expect(page.getByText('Roberto Almeida').first()).toBeVisible({
       timeout: 15_000,
     });
-    await page.getByRole('button', { name: /Achados Registrados/ }).click();
-    await expect(page.getByText(uniqueObservation)).toBeVisible();
 
-    // 4. Solicitar exame laboratorial (Hemograma Completo) e validar resultado
+    await page.getByRole('button', { name: 'Monitoramento' }).click();
+    await expect(
+      page
+        .getByRole('dialog', { name: 'Monitoramento e acessórios 3D' })
+        .getByRole('button', { name: /Oxímetro de Pulso Digital.*Ativo/ }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Monitoramento' }).click();
+
+    await page.getByRole('button', { name: 'Prontuário' }).click();
+    const reloadedRecord = page.getByRole('dialog', {
+      name: 'Fichário do prontuário do paciente',
+    });
+    await reloadedRecord.getByRole('button', { name: /Achados/ }).click();
+    await expect(reloadedRecord.getByText(uniqueObservation)).toBeVisible();
+    await reloadedRecord
+      .getByRole('button', { name: 'Fechar prontuário' })
+      .click();
+
+    // 4. Solicitar exame laboratorial (Hemograma Completo) e validar resultado no cartão flutuante
     await page.getByRole('button', { name: 'Solicitar exames' }).click();
+    await page
+      .getByRole('dialog', { name: 'Opções de exames' })
+      .getByRole('button', { name: 'Solicitar exames' })
+      .click();
     const examCatalogDialog = page.getByRole('dialog');
     await expect(
       examCatalogDialog.getByText('Catálogo de Exames Complementares'),
@@ -138,7 +197,13 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
       .getByRole('button', { name: 'Fechar catálogo de exames' })
       .click();
 
-    await expect(page.getByText('14,3 g/dL')).toBeVisible({ timeout: 10_000 });
+    const floatingExams = page.getByRole('region', {
+      name: 'Cartão flutuante de exames',
+    });
+    await expect(floatingExams.getByText('14,3')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(floatingExams.getByText('g/dL').first()).toBeVisible();
 
     // 5. Administrar medicação segura e executar intervenção segura
     await page.getByRole('button', { name: 'Medicação' }).click();

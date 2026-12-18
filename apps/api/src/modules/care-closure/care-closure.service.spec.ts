@@ -235,4 +235,71 @@ describe('CareClosureService', () => {
     expect(report.percentage).toBe(100);
     expect(prismaMock.evaluation.upsert).toHaveBeenCalledTimes(1);
   });
+
+  it('sinaliza matchedAllergy no catálogo e bloqueia via selecionada incompatível', async () => {
+    const sessionId = '33333333-3333-4333-8333-333333333333';
+    const prismaMock = {
+      session: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: sessionId,
+          scenarioId: '11111111-1111-4111-8111-111111111111',
+          currentState: sampleState,
+          patient: {
+            record: {
+              allergies: ['Dipirona (relato prévio de urticária)'],
+            },
+          },
+          scenario: { scenarioRules: DEFAULT_SCENARIO_RULES },
+          events: [],
+        }),
+      },
+      medication: {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'med-dip',
+            code: 'DIPIRONA_500MG',
+            name: 'Dipirona Sódica 500 mg (fictício)',
+            presentation: 'Comprimido 500 mg',
+            dosage: '500 mg',
+            route: 'VO',
+            description: 'Contraindicada',
+            allergenKeywords: ['dipirona'],
+            isSafeInScenario: false,
+            isAvailable: true,
+            simulatedEffects: null,
+          },
+        ]),
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'med-lor',
+          code: 'LORATADINA_10MG',
+          name: 'Loratadina 10 mg (fictício)',
+          presentation: 'Comprimido 10 mg',
+          dosage: '10 mg',
+          route: 'VO',
+          description: 'Anti-histamínico',
+          allergenKeywords: [],
+          isSafeInScenario: true,
+          isAvailable: true,
+          simulatedEffects: { summary: 'Alívio de prurido' },
+        }),
+      },
+    } as unknown as PrismaService;
+
+    const service = new CareClosureService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
+
+    const catalog = await service.getMedicationCatalog(sessionId);
+    expect(catalog[0]?.matchedAllergy).toBe(
+      'Dipirona (relato prévio de urticária)',
+    );
+
+    await expect(
+      service.administerMedication(sessionId, {
+        medicationCode: 'LORATADINA_10MG',
+        selectedRoute: 'IV',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

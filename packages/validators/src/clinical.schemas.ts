@@ -178,7 +178,26 @@ export const administerMedicationSchema = z.object({
     .trim()
     .min(2, 'Código de medicação inválido.')
     .max(60),
+  selectedRoute: z
+    .string()
+    .trim()
+    .min(2, 'Via de administração inválida.')
+    .max(40)
+    .optional(),
 });
+
+export const equipmentIdParamSchema = z
+  .string({ required_error: 'Identificador do equipamento obrigatório.' })
+  .trim()
+  .min(1, 'Identificador do equipamento inválido.')
+  .max(80);
+
+export const useEquipmentSchema = z
+  .object({
+    action: z.enum(['toggle', 'activate', 'deactivate']).optional(),
+  })
+  .optional()
+  .default({});
 
 export const performInterventionSchema = z.object({
   interventionCode: z
@@ -234,6 +253,7 @@ export type SimulationStepInput = z.infer<typeof simulationStepSchema>;
 export type AdministerMedicationInput = z.infer<
   typeof administerMedicationSchema
 >;
+export type UseEquipmentInput = z.infer<typeof useEquipmentSchema>;
 export type PerformInterventionInput = z.infer<
   typeof performInterventionSchema
 >;

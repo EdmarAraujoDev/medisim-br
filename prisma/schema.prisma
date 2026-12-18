@@ -50,8 +50,15 @@ enum SessionEventType {
   SIMULATION_STEP
   MEDICATION_ADMINISTERED
   INTERVENTION_PERFORMED
+  EQUIPMENT_USED
   DIAGNOSIS_RECORDED
   SESSION_DISCHARGED
+}
+
+enum EquipmentStatus {
+  IDLE
+  IN_USE
+  UNAVAILABLE
 }
 
 enum DischargeDecision {
@@ -78,6 +85,7 @@ model Patient {
   name              String
   age               Int
   sex               PatientSex
+  weightKg          Float          @default(78) @map("weight_kg")
   medicalRecordCode String         @unique @map("medical_record_code")
   isFictional       Boolean        @default(true) @map("is_fictional")
   createdAt         DateTime       @default(now()) @map("created_at")
@@ -124,6 +132,7 @@ model Scenario {
   examinations  Examination[]
   medications   Medication[]
   interventions Intervention[]
+  equipments    Equipment[]
 
   @@index([patientId])
   @@map("scenarios")
@@ -144,6 +153,7 @@ model Session {
   events             SessionEvent[]
   findings           Finding[]
   examinationResults ExaminationResult[]
+  sessionEquipments  SessionEquipment[]
   evaluation         Evaluation?
 
   @@index([patientId])
@@ -231,11 +241,14 @@ model Medication {
   scenarioId       String   @map("scenario_id") @db.Uuid
   code             String
   name             String
+  presentation     String   @default("Apresentação padrão")
   dosage           String
   route            String
   description      String
   allergenKeywords String[] @map("allergen_keywords")
   isSafeInScenario Boolean  @default(true) @map("is_safe_in_scenario")
+  isAvailable      Boolean  @default(true) @map("is_available")
+  simulatedEffects Json?    @map("simulated_effects")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
@@ -244,6 +257,43 @@ model Medication {
   @@unique([scenarioId, code])
   @@index([scenarioId])
   @@map("medications")
+}
+
+model Equipment {
+  id          String          @id @default(uuid()) @db.Uuid
+  scenarioId  String          @map("scenario_id") @db.Uuid
+  code        String
+  name        String
+  category    String
+  description String
+  isAvailable Boolean         @default(true) @map("is_available")
+  status      EquipmentStatus @default(IDLE)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  scenario          Scenario           @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+  sessionEquipments SessionEquipment[]
+
+  @@unique([scenarioId, code])
+  @@index([scenarioId])
+  @@map("equipments")
+}
+
+model SessionEquipment {
+  id          String          @id @default(uuid()) @db.Uuid
+  sessionId   String          @map("session_id") @db.Uuid
+  equipmentId String          @map("equipment_id") @db.Uuid
+  status      EquipmentStatus @default(IDLE)
+  lastUsedAt  DateTime?       @map("last_used_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, equipmentId])
+  @@index([sessionId])
+  @@map("session_equipments")
 }
 
 model Intervention {

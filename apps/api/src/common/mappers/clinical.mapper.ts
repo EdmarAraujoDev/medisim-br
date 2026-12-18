@@ -19,7 +19,8 @@ import type {
 } from '@medisim/shared-types';
 import { patientStateSchema } from '@medisim/validators';
 
-export type PatientWithPrismaRecord = PrismaPatient & {
+export type PatientWithPrismaRecord = Omit<PrismaPatient, 'weightKg'> & {
+  weightKg?: number;
   record: PrismaPatientRecord | null;
 };
 
@@ -69,6 +70,7 @@ export function mapPatientWithRecord(
     name: patient.name,
     age: patient.age,
     sex: patient.sex,
+    weightKg: patient.weightKg,
     medicalRecordCode: patient.medicalRecordCode,
     isFictional: patient.isFictional,
     createdAt: patient.createdAt.toISOString(),

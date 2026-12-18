@@ -60,12 +60,14 @@ async function main(): Promise<void> {
       name: 'Roberto Almeida',
       age: 52,
       sex: 'MASCULINO',
+      weightKg: 78,
       isFictional: true,
     },
     create: {
       name: 'Roberto Almeida',
       age: 52,
       sex: 'MASCULINO',
+      weightKg: 78,
       medicalRecordCode: 'MED-2026-0001',
       isFictional: true,
     },
@@ -369,52 +371,86 @@ async function main(): Promise<void> {
     {
       code: 'EMOLIENTE_NEUTRO',
       name: 'Emoliente Dermatológico Neutro',
+      presentation: 'Bisnaga dermatológica 60 g',
       dosage: 'Aplicação tópica fina',
       route: 'Tópica',
       description:
         'Hidratação perilesional suave sem corticoides, indicada para alívio de descamação leve.',
       allergenKeywords: [],
       isSafeInScenario: true,
+      isAvailable: true,
+      simulatedEffects: {
+        summary: 'Redução leve do desconforto cutâneo (-1 EVA, -2 bpm).',
+        heartRateDelta: -2,
+        painDelta: -1,
+        nextClinicalStatus: 'Confortável / Estável',
+      },
     },
     {
       code: 'LORATADINA_10MG',
       name: 'Loratadina 10 mg (fictício)',
+      presentation: 'Comprimido 10 mg',
       dosage: '10 mg (1 comprimido)',
-      route: 'Via oral',
+      route: 'VO',
       description:
         'Anti-histamínico H1 não sedante seguro para alívio de prurido leve ocasional.',
       allergenKeywords: [],
       isSafeInScenario: true,
+      isAvailable: true,
+      simulatedEffects: {
+        summary: 'Alívio do prurido leve com estabilização da frequência cardíaca (-2 bpm).',
+        heartRateDelta: -2,
+        painDelta: -1,
+        nextClinicalStatus: 'Confortável / Estável',
+      },
     },
     {
       code: 'PARACETAMOL_500MG',
       name: 'Paracetamol 500 mg (fictício)',
+      presentation: 'Comprimido 500 mg',
       dosage: '500 mg',
-      route: 'Via oral',
+      route: 'VO',
       description:
         'Analgésico alternativo seguro para pacientes com alergia documentada à Dipirona.',
       allergenKeywords: [],
       isSafeInScenario: true,
+      isAvailable: true,
+      simulatedEffects: {
+        summary: 'Conforto analgésico discreto sem reação adversa (-1 bpm, -1 EVA).',
+        heartRateDelta: -1,
+        painDelta: -1,
+        nextClinicalStatus: 'Estável',
+      },
     },
     {
       code: 'DIPIRONA_500MG',
       name: 'Dipirona Sódica 500 mg (fictício)',
+      presentation: 'Ampola / Comprimido 500 mg',
       dosage: '500 mg',
-      route: 'Via oral',
+      route: 'VO',
       description:
         'Analgésico contraindicado neste paciente devido a relato prévio de urticária à Dipirona.',
       allergenKeywords: ['dipirona'],
       isSafeInScenario: false,
+      isAvailable: true,
+      simulatedEffects: {
+        summary: 'Contraindicado: risco de reação alérgica (urticária à Dipirona).',
+      },
     },
     {
       code: 'CORTICOIDE_TOPICO_EMPIRICO',
       name: 'Corticoide Tópico de Alta Potência (fictício)',
+      presentation: 'Creme dermatológico 30 g',
       dosage: 'Uso empírico imediato',
       route: 'Tópica',
       description:
         'Restrito antes de definição diagnóstica dermatológica especializada (pode mascarar lesão).',
       allergenKeywords: [],
       isSafeInScenario: false,
+      isAvailable: true,
+      simulatedEffects: {
+        summary: 'Restrito no cenário antes da definição diagnóstica.',
+      },
     },
   ];
 
@@ -430,6 +466,79 @@ async function main(): Promise<void> {
       create: {
         scenarioId: scenario.id,
         ...med,
+      },
+    });
+  }
+
+  const equipments = [
+    {
+      code: 'MONITOR',
+      name: 'Monitor Multiparamétrico',
+      category: 'Monitorização',
+      description:
+        'Monitorização contínua de ECG (Derivação II), frequência cardíaca, PA não invasiva e SpO₂.',
+      isAvailable: true,
+      status: 'IN_USE' as const,
+    },
+    {
+      code: 'ESTETOSCOPIO',
+      name: 'Estetoscópio Clínico',
+      category: 'Exame Físico',
+      description:
+        'Ausculta cardíaca e pulmonar para confirmação do ritmo e murmúrio vesicular.',
+      isAvailable: true,
+      status: 'IDLE' as const,
+    },
+    {
+      code: 'APARELHO_PA',
+      name: 'Esfigmomanômetro (Aparelho de PA)',
+      category: 'Exame Físico',
+      description:
+        'Aferição oscilométrica/auscultatória da pressão arterial sistólica e diastólica.',
+      isAvailable: true,
+      status: 'IDLE' as const,
+    },
+    {
+      code: 'OXIMETRO',
+      name: 'Oxímetro de Pulso Digital',
+      category: 'Monitorização',
+      description:
+        'Sensor digital para leitura contínua de saturação periférica de oxigênio (SpO₂) e pulso.',
+      isAvailable: true,
+      status: 'IDLE' as const,
+    },
+    {
+      code: 'ECG_APARELHO',
+      name: 'Eletrocardiógrafo Portátil (ECG)',
+      category: 'Diagnóstico',
+      description:
+        'Equipamento de eletrocardiograma em 12 derivações para registro gráfico do ritmo cardíaco.',
+      isAvailable: true,
+      status: 'IDLE' as const,
+    },
+    {
+      code: 'CARRINHO_MEDICACAO',
+      name: 'Carrinho de Medicação e Emergência',
+      category: 'Medicação',
+      description:
+        'Estação móvel com fármacos padronizados, bandeja de preparo e checklist de segurança MAR.',
+      isAvailable: true,
+      status: 'IDLE' as const,
+    },
+  ];
+
+  for (const equipment of equipments) {
+    await prisma.equipment.upsert({
+      where: {
+        scenarioId_code: {
+          scenarioId: scenario.id,
+          code: equipment.code,
+        },
+      },
+      update: equipment,
+      create: {
+        scenarioId: scenario.id,
+        ...equipment,
       },
     });
   }
@@ -506,6 +615,7 @@ async function main(): Promise<void> {
     examinationsCount: examinations.length,
     medicationsCount: medications.length,
     interventionsCount: interventions.length,
+    equipmentsCount: equipments.length,
   });
 }
 

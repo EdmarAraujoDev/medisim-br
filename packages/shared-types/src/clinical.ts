@@ -14,8 +14,11 @@ export type SessionEventType =
   | 'SIMULATION_STEP'
   | 'MEDICATION_ADMINISTERED'
   | 'INTERVENTION_PERFORMED'
+  | 'EQUIPMENT_USED'
   | 'DIAGNOSIS_RECORDED'
   | 'SESSION_DISCHARGED';
+
+export type EquipmentStatus = 'idle' | 'in_use' | 'unavailable';
 
 export type DischargeDecision =
   | 'OBSERVAR'
@@ -35,6 +38,7 @@ export interface Patient {
   name: string;
   age: number;
   sex: PatientSex;
+  weightKg?: number;
   medicalRecordCode: string;
   isFictional: boolean;
   createdAt: string;
@@ -300,20 +304,55 @@ export interface SimulationStepResponse {
   appliedSummary: string;
 }
 
+export interface MedicationSimulatedEffects {
+  summary: string;
+  heartRateDelta?: number;
+  systolicDelta?: number;
+  diastolicDelta?: number;
+  painDelta?: number;
+  nextClinicalStatus?: string;
+}
+
 export interface MedicationCatalogItem {
   id: string;
   code: string;
   name: string;
+  presentation?: string;
   dosage: string;
   route: string;
   description: string;
   allergenKeywords: string[];
   isSafeInScenario: boolean;
+  isAvailable?: boolean;
+  simulatedEffects?: MedicationSimulatedEffects | null;
+  matchedAllergy?: string | null;
   alreadyAdministered?: boolean;
 }
 
 export interface AdministerMedicationPayload {
   medicationCode: string;
+  selectedRoute?: string;
+}
+
+export interface EquipmentItemDto {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  description: string;
+  isAvailable: boolean;
+  status: EquipmentStatus;
+  lastUsedAt: string | null;
+}
+
+export interface UseEquipmentPayload {
+  action?: 'toggle' | 'activate' | 'deactivate';
+}
+
+export interface UseEquipmentResponse {
+  equipment: EquipmentItemDto;
+  event: SessionEvent;
+  readingSummary: string;
 }
 
 export interface AdministerMedicationResponse {

@@ -1,11 +1,14 @@
 import { useEffect, useMemo } from 'react';
-import { useThree } from '@react-three/fiber';
+import { type ThreeEvent, useThree } from '@react-three/fiber';
 import type { VitalSigns } from '@medisim/shared-types';
 import * as THREE from 'three';
 
 interface MultiparametricMonitor3DProps {
   vitalSigns: VitalSigns;
   clinicalStatus?: string;
+  isActive?: boolean;
+  onActivateMonitor?: () => void;
+  hoverLabelRef?: { current: HTMLSpanElement | null };
 }
 
 const STAND_GEOMETRY_BASE = new THREE.CylinderGeometry(0.18, 0.2, 0.04, 20);
@@ -14,15 +17,15 @@ const MONITOR_CASE_GEOMETRY = new THREE.BoxGeometry(0.42, 0.28, 0.1);
 const MONITOR_SCREEN_GEOMETRY = new THREE.PlaneGeometry(0.37, 0.22);
 
 const STAND_MATERIAL = new THREE.MeshStandardMaterial({
-  color: '#475569',
-  roughness: 0.4,
-  metalness: 0.65,
+  color: '#64748b',
+  roughness: 0.25,
+  metalness: 0.85,
 });
 
 const CASE_MATERIAL = new THREE.MeshStandardMaterial({
   color: '#1e293b',
-  roughness: 0.55,
-  metalness: 0.25,
+  roughness: 0.35,
+  metalness: 0.05,
 });
 
 function drawMonitorScreen(
@@ -141,6 +144,9 @@ function drawMonitorScreen(
 export function MultiparametricMonitor3D({
   vitalSigns,
   clinicalStatus = 'Estável',
+  isActive = true,
+  onActivateMonitor,
+  hoverLabelRef,
 }: MultiparametricMonitor3DProps) {
   const { invalidate } = useThree();
 
@@ -165,10 +171,14 @@ export function MultiparametricMonitor3D({
   }, []);
 
   useEffect(() => {
-    drawMonitorScreen(canvas, vitalSigns, clinicalStatus);
+    drawMonitorScreen(
+      canvas,
+      vitalSigns,
+      isActive ? clinicalStatus : 'Monitor em espera',
+    );
     texture.needsUpdate = true;
     invalidate();
-  }, [canvas, clinicalStatus, invalidate, texture, vitalSigns]);
+  }, [canvas, clinicalStatus, invalidate, isActive, texture, vitalSigns]);
 
   useEffect(() => {
     return () => {
@@ -180,8 +190,34 @@ export function MultiparametricMonitor3D({
   return (
     <group
       name="multiparametric_monitor"
-      position={[0.72, 0, -0.52]}
-      rotation={[0, -0.52, 0]}
+      position={[0.76, 0, -0.78]}
+      rotation={[0, -0.58, 0]}
+      onPointerOver={(event: ThreeEvent<PointerEvent>) => {
+        event.stopPropagation();
+        if (typeof document !== 'undefined') {
+          document.body.style.cursor = 'pointer';
+        }
+        if (hoverLabelRef?.current) {
+          hoverLabelRef.current.textContent =
+            'Aparelho: Monitor Multiparamétrico (clique para alternar)';
+          hoverLabelRef.current.dataset.active = 'true';
+        }
+      }}
+      onPointerOut={(event: ThreeEvent<PointerEvent>) => {
+        event.stopPropagation();
+        if (typeof document !== 'undefined') {
+          document.body.style.cursor = 'auto';
+        }
+        if (hoverLabelRef?.current) {
+          hoverLabelRef.current.textContent = '';
+          hoverLabelRef.current.dataset.active = 'false';
+        }
+      }}
+      onClick={(event: ThreeEvent<MouseEvent>) => {
+        event.stopPropagation();
+        onActivateMonitor?.();
+        invalidate();
+      }}
     >
       {/* Base e pedestal */}
       <mesh

@@ -62,6 +62,9 @@ export function ExaminationCatalogModal({
   const setActiveRightTab = useClinicalUiStore(
     (state) => state.setActiveRightTab,
   );
+  const setExamsFloatingOpen = useClinicalUiStore(
+    (state) => state.setExamsFloatingOpen,
+  );
   const [requestError, setRequestError] = useState<string | null>(null);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
 
@@ -89,6 +92,7 @@ export function ExaminationCatalogModal({
         queryClient.invalidateQueries({ queryKey: ['session', sessionId] }),
       ]);
       setActiveRightTab('exames');
+      setExamsFloatingOpen(true);
     },
     onError: (error: unknown) => {
       if (error instanceof ApiError) {

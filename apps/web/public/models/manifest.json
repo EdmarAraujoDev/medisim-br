@@ -1,0 +1,4 @@
+{
+  "patientModelUrl": null,
+  "note": "Coloque um arquivo .glb com regiões nomeadas por BodyRegion em /public/models/patient.glb e defina patientModelUrl como \"/models/patient.glb\"."
+}

@@ -17,6 +17,7 @@ import type {
   EvaluationScoreItem,
   InterventionCatalogItem,
   MedicationCatalogItem,
+  MedicationSimulatedEffects,
   PatientState,
   PerformInterventionResponse,
 } from '@medisim/shared-types';
@@ -62,6 +63,26 @@ function findMatchingAllergy(
   return null;
 }
 
+function normalizeRoute(value: string): string {
+  const normalized = normalizeText(value).trim();
+  if (normalized === 'via oral' || normalized === 'oral' || normalized === 'vo') {
+    return 'vo';
+  }
+  return normalized;
+}
+
+function toSimulatedEffects(
+  value: Prisma.JsonValue | null,
+): MedicationSimulatedEffects | null {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const raw = value as Record<string, unknown>;
+    if (typeof raw.summary === 'string') {
+      return raw as unknown as MedicationSimulatedEffects;
+    }
+  }
+  return null;
+}
+
 function extractAdministeredCodes(
   events: Array<{ type: string; payload: Prisma.JsonValue | null }>,
   eventType: string,
@@ -97,6 +118,7 @@ export class CareClosureService {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
       include: {
+        patient: { include: { record: true } },
         events: {
           where: { type: 'MEDICATION_ADMINISTERED' },
           select: { type: true, payload: true },
@@ -113,6 +135,7 @@ export class CareClosureService {
       orderBy: { createdAt: 'asc' },
     });
 
+    const allergies = session.patient.record?.allergies ?? [];
     const administeredCodes = extractAdministeredCodes(
       session.events,
       'MEDICATION_ADMINISTERED',
@@ -122,11 +145,15 @@ export class CareClosureService {
       id: med.id,
       code: med.code,
       name: med.name,
+      presentation: med.presentation,
       dosage: med.dosage,
       route: med.route,
       description: med.description,
       allergenKeywords: med.allergenKeywords,
       isSafeInScenario: med.isSafeInScenario,
+      isAvailable: med.isAvailable,
+      simulatedEffects: toSimulatedEffects(med.simulatedEffects),
+      matchedAllergy: findMatchingAllergy(allergies, med.allergenKeywords),
       alreadyAdministered: administeredCodes.has(med.code.toUpperCase()),
     }));
   }
@@ -163,6 +190,12 @@ export class CareClosureService {
       );
     }
 
+    if (medication.isAvailable === false) {
+      throw new BadRequestException(
+        `A medicação "${medication.name}" está indisponível no momento.`,
+      );
+    }
+
     const allergies = session.patient.record?.allergies ?? [];
     const matchedAllergy = findMatchingAllergy(
       allergies,
@@ -180,9 +213,19 @@ export class CareClosureService {
       );
     }
 
+    if (
+      input.selectedRoute &&
+      normalizeRoute(input.selectedRoute) !== normalizeRoute(medication.route)
+    ) {
+      throw new BadRequestException(
+        `Via selecionada ("${input.selectedRoute}") incompatível com a via indicada para ${medication.name} (${medication.route}).`,
+      );
+    }
+
     const currentState: PatientState = patientStateSchema.parse(
       session.currentState,
     );
+    const simulatedEffects = toSimulatedEffects(medication.simulatedEffects);
 
     return this.prisma.$transaction(async (tx) => {
       const simResult =
@@ -197,17 +240,21 @@ export class CareClosureService {
           },
         });
 
+      const appliedRoute = input.selectedRoute?.trim() || medication.route;
+
       const createdEvent = await tx.sessionEvent.create({
         data: {
           sessionId,
           type: 'MEDICATION_ADMINISTERED',
-          description: `Medicação administrada: ${medication.name} (${medication.dosage}, ${medication.route}).`,
+          description: `Medicação administrada: ${medication.name} (${medication.dosage}, ${appliedRoute}).`,
           payload: {
             medicationId: medication.id,
             code: medication.code,
             name: medication.name,
+            presentation: medication.presentation,
             dosage: medication.dosage,
-            route: medication.route,
+            route: appliedRoute,
+            simulatedEffects: simulatedEffects as unknown as Prisma.InputJsonValue,
           },
         },
       });
@@ -217,11 +264,15 @@ export class CareClosureService {
           id: medication.id,
           code: medication.code,
           name: medication.name,
+          presentation: medication.presentation,
           dosage: medication.dosage,
           route: medication.route,
           description: medication.description,
           allergenKeywords: medication.allergenKeywords,
           isSafeInScenario: medication.isSafeInScenario,
+          isAvailable: medication.isAvailable,
+          simulatedEffects,
+          matchedAllergy: null,
           alreadyAdministered: true,
         },
         currentState: simResult.currentState,

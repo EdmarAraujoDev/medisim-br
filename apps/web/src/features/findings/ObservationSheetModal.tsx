@@ -56,6 +56,7 @@ export function ObservationSheetModal({
   const setActiveRecordTab = useClinicalUiStore(
     (state) => state.setActiveRecordTab,
   );
+  const showToast = useClinicalUiStore((state) => state.showToast);
 
   const [form, setForm] = useState<FormState>({
     location: DEFAULT_LOCATION_HINTS[selectedRegion] ?? BODY_REGION_LABELS[selectedRegion],
@@ -115,6 +116,10 @@ export function ObservationSheetModal({
 
       await queryClient.invalidateQueries({ queryKey: ['session', sessionId] });
       setActiveRecordTab('achados');
+      showToast(
+        'success',
+        `Achado em ${BODY_REGION_LABELS[savedFinding.bodyRegion]} salvo no prontuário.`,
+      );
       onClose();
     },
     onError: (error: unknown) => {
@@ -174,12 +179,14 @@ export function ObservationSheetModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="observation-sheet-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
     >
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-clinical-900 px-5 py-3.5 text-white">
+      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-800 bg-gradient-to-r from-slate-900 to-blue-950 px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
-            <Stethoscope className="h-4 w-4 text-sky-200" aria-hidden="true" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/25 text-blue-300">
+              <Stethoscope className="h-4 w-4" aria-hidden="true" />
+            </div>
             <div>
               <h2
                 id="observation-sheet-title"
@@ -187,7 +194,7 @@ export function ObservationSheetModal({
               >
                 Ficha de Observação Clínica
               </h2>
-              <p className="text-xs text-sky-200">
+              <p className="text-xs text-blue-200">
                 Região: {BODY_REGION_LABELS[selectedRegion]}
               </p>
             </div>
@@ -197,7 +204,7 @@ export function ObservationSheetModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar ficha de observação"
-            className="rounded-md p-1 text-sky-100 transition-colors hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:ring-2 focus:ring-blue-400 focus:outline-none"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -207,7 +214,7 @@ export function ObservationSheetModal({
           {submitError ? (
             <div
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
             >
               {submitError}
             </div>
@@ -223,21 +230,22 @@ export function ObservationSheetModal({
             <input
               id="finding-location"
               type="text"
+              autoFocus
               value={form.location}
               onChange={(e) =>
                 setForm((prev) => ({ ...prev, location: e.target.value }))
               }
               placeholder="Ex.: Antebraço direito, face anterior"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-clinical-700 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/40 px-3.5 py-2.5 text-xs text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             />
             {fieldErrors.location ? (
-              <p className="mt-1 text-[11px] text-red-600">
+              <p className="mt-1 text-[11px] font-medium text-rose-600">
                 {fieldErrors.location}
               </p>
             ) : null}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="finding-size"
@@ -253,10 +261,10 @@ export function ObservationSheetModal({
                   setForm((prev) => ({ ...prev, size: e.target.value }))
                 }
                 placeholder="Ex.: 2,5 cm x 1,8 cm"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-clinical-700 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/40 px-3.5 py-2.5 text-xs text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               {fieldErrors.size ? (
-                <p className="mt-1 text-[11px] text-red-600">
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
                   {fieldErrors.size}
                 </p>
               ) : null}
@@ -277,7 +285,7 @@ export function ObservationSheetModal({
                   setForm((prev) => ({ ...prev, color: e.target.value }))
                 }
                 placeholder="Ex.: Eritematosa"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-clinical-700 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/40 px-3.5 py-2.5 text-xs text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {COLOR_PRESETS.map((preset) => (
@@ -287,21 +295,21 @@ export function ObservationSheetModal({
                     onClick={() =>
                       setForm((prev) => ({ ...prev, color: preset }))
                     }
-                    className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-clinical-100 hover:text-clinical-900"
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900"
                   >
                     {preset}
                   </button>
                 ))}
               </div>
               {fieldErrors.color ? (
-                <p className="mt-1 text-[11px] text-red-600">
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
                   {fieldErrors.color}
                 </p>
               ) : null}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <div>
               <label
                 htmlFor="finding-shape"
@@ -317,7 +325,7 @@ export function ObservationSheetModal({
                   setForm((prev) => ({ ...prev, shape: e.target.value }))
                 }
                 placeholder="Ex.: Placa ovalada"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-clinical-700 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/40 px-3.5 py-2.5 text-xs text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {SHAPE_PRESETS.map((preset) => (
@@ -327,14 +335,14 @@ export function ObservationSheetModal({
                     onClick={() =>
                       setForm((prev) => ({ ...prev, shape: preset }))
                     }
-                    className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-clinical-100 hover:text-clinical-900"
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900"
                   >
                     {preset}
                   </button>
                 ))}
               </div>
               {fieldErrors.shape ? (
-                <p className="mt-1 text-[11px] text-red-600">
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
                   {fieldErrors.shape}
                 </p>
               ) : null}
@@ -355,7 +363,7 @@ export function ObservationSheetModal({
                   setForm((prev) => ({ ...prev, surface: e.target.value }))
                 }
                 placeholder="Ex.: Descamativa"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-clinical-700 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/40 px-3.5 py-2.5 text-xs text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
               />
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {SURFACE_PRESETS.map((preset) => (
@@ -365,14 +373,14 @@ export function ObservationSheetModal({
                     onClick={() =>
                       setForm((prev) => ({ ...prev, surface: preset }))
                     }
-                    className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-clinical-100 hover:text-clinical-900"
+                    className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900"
                   >
                     {preset}
                   </button>
                 ))}
               </div>
               {fieldErrors.surface ? (
-                <p className="mt-1 text-[11px] text-red-600">
+                <p className="mt-1 text-[11px] font-medium text-rose-600">
                   {fieldErrors.surface}
                 </p>
               ) : null}
@@ -394,27 +402,27 @@ export function ObservationSheetModal({
                 setForm((prev) => ({ ...prev, observation: e.target.value }))
               }
               placeholder="Descreva bordas, sinais inflamatórios, distribuição ou outros detalhes observados na inspeção..."
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-clinical-700 focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/40 px-3.5 py-2.5 text-xs text-slate-900 transition-colors focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/20 focus:outline-none"
             />
             {fieldErrors.observation ? (
-              <p className="mt-1 text-[11px] text-red-600">
+              <p className="mt-1 text-[11px] font-medium text-rose-600">
                 {fieldErrors.observation}
               </p>
             ) : null}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus:ring-2 focus:ring-slate-400/30 focus:outline-none"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="inline-flex items-center gap-2 rounded-lg bg-clinical-900 px-4 py-2 text-xs font-semibold text-white hover:bg-clinical-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus:ring-2 focus:ring-blue-600/30 focus:outline-none disabled:opacity-60"
             >
               {mutation.isPending ? (
                 <>
