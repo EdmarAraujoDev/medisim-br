@@ -1,5 +1,8 @@
 import { PrismaClient, type Prisma } from '@prisma/client';
-import { DEFAULT_SCENARIO_RULES } from '@medisim/clinical-rules';
+import {
+  DEFAULT_EVALUATION_CRITERIA,
+  DEFAULT_SCENARIO_RULES,
+} from '@medisim/clinical-rules';
 import type {
   ExaminationCategory,
   ExaminationTemplatePayload,
@@ -115,6 +118,8 @@ async function main(): Promise<void> {
       specialty: 'Dermatologia / Clínica Médica',
       initialState: initialState as unknown as Prisma.InputJsonValue,
       scenarioRules: DEFAULT_SCENARIO_RULES as unknown as Prisma.InputJsonValue,
+      evaluationCriteria:
+        DEFAULT_EVALUATION_CRITERIA as unknown as Prisma.InputJsonValue,
     },
     create: {
       patientId: patient.id,
@@ -125,6 +130,8 @@ async function main(): Promise<void> {
       specialty: 'Dermatologia / Clínica Médica',
       initialState: initialState as unknown as Prisma.InputJsonValue,
       scenarioRules: DEFAULT_SCENARIO_RULES as unknown as Prisma.InputJsonValue,
+      evaluationCriteria:
+        DEFAULT_EVALUATION_CRITERIA as unknown as Prisma.InputJsonValue,
     },
   });
 
@@ -358,12 +365,147 @@ async function main(): Promise<void> {
     });
   }
 
+  const medications = [
+    {
+      code: 'EMOLIENTE_NEUTRO',
+      name: 'Emoliente Dermatológico Neutro',
+      dosage: 'Aplicação tópica fina',
+      route: 'Tópica',
+      description:
+        'Hidratação perilesional suave sem corticoides, indicada para alívio de descamação leve.',
+      allergenKeywords: [],
+      isSafeInScenario: true,
+    },
+    {
+      code: 'LORATADINA_10MG',
+      name: 'Loratadina 10 mg (fictício)',
+      dosage: '10 mg (1 comprimido)',
+      route: 'Via oral',
+      description:
+        'Anti-histamínico H1 não sedante seguro para alívio de prurido leve ocasional.',
+      allergenKeywords: [],
+      isSafeInScenario: true,
+    },
+    {
+      code: 'PARACETAMOL_500MG',
+      name: 'Paracetamol 500 mg (fictício)',
+      dosage: '500 mg',
+      route: 'Via oral',
+      description:
+        'Analgésico alternativo seguro para pacientes com alergia documentada à Dipirona.',
+      allergenKeywords: [],
+      isSafeInScenario: true,
+    },
+    {
+      code: 'DIPIRONA_500MG',
+      name: 'Dipirona Sódica 500 mg (fictício)',
+      dosage: '500 mg',
+      route: 'Via oral',
+      description:
+        'Analgésico contraindicado neste paciente devido a relato prévio de urticária à Dipirona.',
+      allergenKeywords: ['dipirona'],
+      isSafeInScenario: false,
+    },
+    {
+      code: 'CORTICOIDE_TOPICO_EMPIRICO',
+      name: 'Corticoide Tópico de Alta Potência (fictício)',
+      dosage: 'Uso empírico imediato',
+      route: 'Tópica',
+      description:
+        'Restrito antes de definição diagnóstica dermatológica especializada (pode mascarar lesão).',
+      allergenKeywords: [],
+      isSafeInScenario: false,
+    },
+  ];
+
+  for (const med of medications) {
+    await prisma.medication.upsert({
+      where: {
+        scenarioId_code: {
+          scenarioId: scenario.id,
+          code: med.code,
+        },
+      },
+      update: med,
+      create: {
+        scenarioId: scenario.id,
+        ...med,
+      },
+    });
+  }
+
+  const interventions = [
+    {
+      code: 'COMPRESSA_FRIA_LOCAL',
+      name: 'Compressa fria local não oclusiva',
+      category: 'Cuidado Sintomático',
+      description:
+        'Aplicação suave de compressa fria em antebraço direito por 10 minutos para conforto cutâneo.',
+      allergenKeywords: [],
+      isAllowedInScenario: true,
+    },
+    {
+      code: 'INSPECAO_LUVAS_NITRILICAS',
+      name: 'Inspeção com luvas nitrílicas (sem látex)',
+      category: 'Procedimento Seguro',
+      description:
+        'Avaliação tátil e mensuração da lesão utilizando luvas nitrílicas livres de látex.',
+      allergenKeywords: [],
+      isAllowedInScenario: true,
+    },
+    {
+      code: 'REPOUSO_OBSERVACAO',
+      name: 'Repouso e monitorização clínica',
+      category: 'Suporte Clínico',
+      description:
+        'Manutenção em decúbito confortável na maca e reavaliação seriada dos sinais vitais.',
+      allergenKeywords: [],
+      isAllowedInScenario: true,
+    },
+    {
+      code: 'CURATIVO_LUVAS_LATEX',
+      name: 'Procedimento com luvas de látex',
+      category: 'Contraindicado (Alergia)',
+      description:
+        'Uso de luvas de látex natural — contraindicado pela alergia ao látex registrada no prontuário.',
+      allergenKeywords: ['látex', 'latex'],
+      isAllowedInScenario: false,
+    },
+    {
+      code: 'EXCISAO_CIRURGICA_IMEDIATA',
+      name: 'Excisão cirúrgica imediata à beira-leito',
+      category: 'Restrito no Cenário',
+      description:
+        'Procedimento invasivo não indicado nesta etapa de avaliação inicial.',
+      allergenKeywords: [],
+      isAllowedInScenario: false,
+    },
+  ];
+
+  for (const intervention of interventions) {
+    await prisma.intervention.upsert({
+      where: {
+        scenarioId_code: {
+          scenarioId: scenario.id,
+          code: intervention.code,
+        },
+      },
+      update: intervention,
+      create: {
+        scenarioId: scenario.id,
+        ...intervention,
+      },
+    });
+  }
+
   console.info('Seed concluído com sucesso:', {
     patientId: patient.id,
     patientName: patient.name,
     scenarioId: scenario.id,
     scenarioSlug: scenario.slug,
     examinationsCount: examinations.length,
+    medicationsCount: medications.length,
+    interventionsCount: interventions.length,
   });
 }
 

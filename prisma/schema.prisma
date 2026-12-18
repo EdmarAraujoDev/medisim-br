@@ -48,6 +48,18 @@ enum SessionEventType {
   PATIENT_QUESTION_ASKED
   EXAMINATION_REQUESTED
   SIMULATION_STEP
+  MEDICATION_ADMINISTERED
+  INTERVENTION_PERFORMED
+  DIAGNOSIS_RECORDED
+  SESSION_DISCHARGED
+}
+
+enum DischargeDecision {
+  OBSERVAR
+  INTERNAR
+  TRANSFERIR
+  ENCAMINHAR
+  ALTA
 }
 
 enum ExaminationCategory {
@@ -95,20 +107,23 @@ model PatientRecord {
 }
 
 model Scenario {
-  id            String   @id @default(uuid()) @db.Uuid
-  patientId     String   @map("patient_id") @db.Uuid
-  slug          String   @unique
-  title         String
-  description   String
-  specialty     String
-  initialState  Json     @map("initial_state")
-  scenarioRules Json?    @map("scenario_rules")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  id                 String   @id @default(uuid()) @db.Uuid
+  patientId          String   @map("patient_id") @db.Uuid
+  slug               String   @unique
+  title              String
+  description        String
+  specialty          String
+  initialState       Json     @map("initial_state")
+  scenarioRules      Json?    @map("scenario_rules")
+  evaluationCriteria Json?    @map("evaluation_criteria")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
-  patient  Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
-  sessions Session[]
-  examinations Examination[]
+  patient       Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  sessions      Session[]
+  examinations  Examination[]
+  medications   Medication[]
+  interventions Intervention[]
 
   @@index([patientId])
   @@map("scenarios")
@@ -129,6 +144,7 @@ model Session {
   events             SessionEvent[]
   findings           Finding[]
   examinationResults ExaminationResult[]
+  evaluation         Evaluation?
 
   @@index([patientId])
   @@index([scenarioId])
@@ -208,4 +224,67 @@ model ExaminationResult {
   @@unique([sessionId, examinationId])
   @@index([sessionId, requestedAt])
   @@map("examination_results")
+}
+
+model Medication {
+  id               String   @id @default(uuid()) @db.Uuid
+  scenarioId       String   @map("scenario_id") @db.Uuid
+  code             String
+  name             String
+  dosage           String
+  route            String
+  description      String
+  allergenKeywords String[] @map("allergen_keywords")
+  isSafeInScenario Boolean  @default(true) @map("is_safe_in_scenario")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, code])
+  @@index([scenarioId])
+  @@map("medications")
+}
+
+model Intervention {
+  id                  String   @id @default(uuid()) @db.Uuid
+  scenarioId          String   @map("scenario_id") @db.Uuid
+  code                String
+  name                String
+  category            String
+  description         String
+  allergenKeywords    String[] @map("allergen_keywords")
+  isAllowedInScenario Boolean  @default(true) @map("is_allowed_in_scenario")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  scenario Scenario @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@unique([scenarioId, code])
+  @@index([scenarioId])
+  @@map("interventions")
+}
+
+model Evaluation {
+  id                    String             @id @default(uuid()) @db.Uuid
+  sessionId             String             @unique @map("session_id") @db.Uuid
+  primaryDiagnosis      String?            @map("primary_diagnosis")
+  differentialDiagnoses String[]           @map("differential_diagnoses")
+  justification         String?
+  dischargeDecision     DischargeDecision? @map("discharge_decision")
+  dischargeNotes        String?            @map("discharge_notes")
+  totalScore            Int                @default(0) @map("total_score")
+  maxScore              Int                @default(100) @map("max_score")
+  breakdown             Json?
+  strengths             String[]
+  omissions             String[]
+  unnecessaryExams      String[]           @map("unnecessary_exams")
+  learningPoints        String[]           @map("learning_points")
+  evaluatedAt           DateTime?          @map("evaluated_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("evaluations")
 }

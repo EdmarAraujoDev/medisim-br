@@ -17,6 +17,10 @@ interface ClinicalUiState {
   isExamMode: boolean;
   isChatOpen: boolean;
   isExamCatalogOpen: boolean;
+  isMedicationModalOpen: boolean;
+  isInterventionModalOpen: boolean;
+  isDiagnosisModalOpen: boolean;
+  isEvaluationReportOpen: boolean;
   quality3D: Quality3DLevel;
   cameraResetTick: number;
   selectedRegion: BodyRegion | null;
@@ -28,6 +32,10 @@ interface ClinicalUiState {
   setChatOpen: (open: boolean) => void;
   toggleExamCatalog: () => void;
   setExamCatalogOpen: (open: boolean) => void;
+  setMedicationModalOpen: (open: boolean) => void;
+  setInterventionModalOpen: (open: boolean) => void;
+  setDiagnosisModalOpen: (open: boolean) => void;
+  setEvaluationReportOpen: (open: boolean) => void;
   setQuality3D: (quality: Quality3DLevel) => void;
   requestCameraReset: () => void;
   setSelectedRegion: (region: BodyRegion | null) => void;
@@ -39,6 +47,10 @@ export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
   isExamMode: true,
   isChatOpen: false,
   isExamCatalogOpen: false,
+  isMedicationModalOpen: false,
+  isInterventionModalOpen: false,
+  isDiagnosisModalOpen: false,
+  isEvaluationReportOpen: false,
   quality3D: 'equilibrada',
   cameraResetTick: 0,
   selectedRegion: null,
@@ -51,6 +63,14 @@ export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
   toggleExamCatalog: () =>
     set((state) => ({ isExamCatalogOpen: !state.isExamCatalogOpen })),
   setExamCatalogOpen: (isExamCatalogOpen) => set({ isExamCatalogOpen }),
+  setMedicationModalOpen: (isMedicationModalOpen) =>
+    set({ isMedicationModalOpen }),
+  setInterventionModalOpen: (isInterventionModalOpen) =>
+    set({ isInterventionModalOpen }),
+  setDiagnosisModalOpen: (isDiagnosisModalOpen) =>
+    set({ isDiagnosisModalOpen }),
+  setEvaluationReportOpen: (isEvaluationReportOpen) =>
+    set({ isEvaluationReportOpen }),
   setQuality3D: (quality3D) => set({ quality3D }),
   requestCameraReset: () =>
     set((state) => ({ cameraResetTick: state.cameraResetTick + 1 })),

@@ -1,6 +1,10 @@
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import { ClinicalHeader } from './components/ClinicalHeader';
 import { ClinicalActionBar } from './features/action-bar/ClinicalActionBar';
+import { DiagnosisDischargeModal } from './features/care-closure/DiagnosisDischargeModal';
+import { EvaluationReportModal } from './features/care-closure/EvaluationReportModal';
+import { InterventionModal } from './features/care-closure/InterventionModal';
+import { MedicationModal } from './features/care-closure/MedicationModal';
 import { ExaminationCatalogModal } from './features/examinations/ExaminationCatalogModal';
 import { ObservationSheetModal } from './features/findings/ObservationSheetModal';
 import { PatientChatPanel } from './features/patient-chat/PatientChatPanel';
@@ -24,6 +28,30 @@ export function App() {
   );
   const setExamCatalogOpen = useClinicalUiStore(
     (state) => state.setExamCatalogOpen,
+  );
+  const isMedicationModalOpen = useClinicalUiStore(
+    (state) => state.isMedicationModalOpen,
+  );
+  const setMedicationModalOpen = useClinicalUiStore(
+    (state) => state.setMedicationModalOpen,
+  );
+  const isInterventionModalOpen = useClinicalUiStore(
+    (state) => state.isInterventionModalOpen,
+  );
+  const setInterventionModalOpen = useClinicalUiStore(
+    (state) => state.setInterventionModalOpen,
+  );
+  const isDiagnosisModalOpen = useClinicalUiStore(
+    (state) => state.isDiagnosisModalOpen,
+  );
+  const setDiagnosisModalOpen = useClinicalUiStore(
+    (state) => state.setDiagnosisModalOpen,
+  );
+  const isEvaluationReportOpen = useClinicalUiStore(
+    (state) => state.isEvaluationReportOpen,
+  );
+  const setEvaluationReportOpen = useClinicalUiStore(
+    (state) => state.setEvaluationReportOpen,
   );
 
   return (
@@ -83,7 +111,7 @@ export function App() {
             <ClinicalSceneCanvas session={session} />
             <VitalSignsPanel session={session} />
           </div>
-          <ClinicalActionBar />
+          <ClinicalActionBar sessionStatus={session.status} />
           <PatientChatPanel
             session={session}
             isOpen={isChatOpen}
@@ -93,6 +121,26 @@ export function App() {
             sessionId={session.id}
             isOpen={isExamCatalogOpen}
             onClose={() => setExamCatalogOpen(false)}
+          />
+          <MedicationModal
+            session={session}
+            isOpen={isMedicationModalOpen}
+            onClose={() => setMedicationModalOpen(false)}
+          />
+          <InterventionModal
+            session={session}
+            isOpen={isInterventionModalOpen}
+            onClose={() => setInterventionModalOpen(false)}
+          />
+          <DiagnosisDischargeModal
+            sessionId={session.id}
+            isOpen={isDiagnosisModalOpen}
+            onClose={() => setDiagnosisModalOpen(false)}
+          />
+          <EvaluationReportModal
+            sessionId={session.id}
+            isOpen={isEvaluationReportOpen}
+            onClose={() => setEvaluationReportOpen(false)}
           />
           {selectedRegion ? (
             <ObservationSheetModal

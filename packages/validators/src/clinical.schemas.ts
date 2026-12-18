@@ -172,6 +172,57 @@ export const simulationStepSchema = z.object({
   ]),
 });
 
+export const administerMedicationSchema = z.object({
+  medicationCode: z
+    .string({ required_error: 'O código da medicação é obrigatório.' })
+    .trim()
+    .min(2, 'Código de medicação inválido.')
+    .max(60),
+});
+
+export const performInterventionSchema = z.object({
+  interventionCode: z
+    .string({ required_error: 'O código da intervenção é obrigatório.' })
+    .trim()
+    .min(2, 'Código de intervenção inválido.')
+    .max(60),
+});
+
+export const dischargeDecisionSchema = z.enum(
+  ['OBSERVAR', 'INTERNAR', 'TRANSFERIR', 'ENCAMINHAR', 'ALTA'],
+  {
+    errorMap: () => ({
+      message:
+        'Decisão de encerramento inválida (use Observar, Internar, Transferir, Encaminhar ou Alta).',
+    }),
+  },
+);
+
+export const diagnosisSchema = z.object({
+  primaryDiagnosis: requiredTextField('Hipótese diagnóstica principal', 3, 200),
+  differentialDiagnoses: z
+    .array(z.string().trim().min(2).max(160))
+    .max(6)
+    .default([]),
+  justification: requiredTextField('Justificativa clínica', 10, 1200),
+});
+
+export const dischargeSchema = z.object({
+  decision: dischargeDecisionSchema,
+  dischargeNotes: requiredTextField('Conduta e orientações finais', 5, 1000),
+});
+
+export const evaluationCriteriaSchema = z.object({
+  expectedFindingRegions: z.array(bodyRegionSchema),
+  minInterviewQuestions: z.number().int().min(1).max(10),
+  recommendedMedicationCodes: z.array(z.string().trim().min(1)),
+  recommendedInterventionCodes: z.array(z.string().trim().min(1)),
+  unnecessaryExamCodes: z.array(z.string().trim().min(1)),
+  expectedDiagnosisKeywords: z.array(z.string().trim().min(1)),
+  expectedDischargeDecisions: z.array(dischargeDecisionSchema),
+  learningPoints: z.array(z.string().trim().min(1)),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type SessionIdParam = z.infer<typeof sessionIdParamSchema>;
 export type CreateFindingInput = z.infer<typeof createFindingSchema>;
@@ -180,3 +231,11 @@ export type AskQuestionInput = z.infer<typeof askQuestionSchema>;
 export type PatientAgentResponse = z.infer<typeof patientAgentResponseSchema>;
 export type RequestExaminationInput = z.infer<typeof requestExaminationSchema>;
 export type SimulationStepInput = z.infer<typeof simulationStepSchema>;
+export type AdministerMedicationInput = z.infer<
+  typeof administerMedicationSchema
+>;
+export type PerformInterventionInput = z.infer<
+  typeof performInterventionSchema
+>;
+export type DiagnosisInput = z.infer<typeof diagnosisSchema>;
+export type DischargeInput = z.infer<typeof dischargeSchema>;

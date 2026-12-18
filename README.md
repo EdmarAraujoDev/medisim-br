@@ -107,6 +107,10 @@ Acesse **`http://localhost:5173`** no navegador.
 - `GET /sessions/:id/examinations` — Retorna apenas os exames já solicitados na sessão (liberando tabelas laboratoriais, imagens e laudos após o processamento).
 - `GET /sessions/:id/simulation/rules` — Retorna as regras e intervenções permitidas pelo cenário da sessão.
 - `POST /sessions/:id/simulation/events` — Executa avanço temporal (`time_elapsed`) ou intervenção clínica (`intervention`) pelo motor determinístico e persiste o novo `PatientState` em `session_events`.
+- `GET /sessions/:id/medications/catalog` e `POST /sessions/:id/medications` — Lista medicações do cenário, verifica alergias do prontuário e restrições clínicas e registra administração em `session_events`.
+- `GET /sessions/:id/interventions/catalog` e `POST /sessions/:id/interventions` — Lista procedimentos disponíveis, valida restrições/alergias e registra execução em `session_events`.
+- `POST /sessions/:id/diagnosis` e `POST /sessions/:id/discharge` — Registra hipótese principal, diferenciais, justificativa e decisão final (`OBSERVAR`, `INTERNAR`, `TRANSFERIR`, `ENCAMINHAR` ou `ALTA`).
+- `GET /sessions/:id/evaluation` — Calcula a pontuação determinística comparando `session_events` aos critérios do cenário e retorna o relatório estruturado de acertos, omissões, exames desnecessários e aprendizados.
 
 ---
 

@@ -11,7 +11,18 @@ export type SessionEventType =
   | 'EVOLUTION_UPDATED'
   | 'PATIENT_QUESTION_ASKED'
   | 'EXAMINATION_REQUESTED'
-  | 'SIMULATION_STEP';
+  | 'SIMULATION_STEP'
+  | 'MEDICATION_ADMINISTERED'
+  | 'INTERVENTION_PERFORMED'
+  | 'DIAGNOSIS_RECORDED'
+  | 'SESSION_DISCHARGED';
+
+export type DischargeDecision =
+  | 'OBSERVAR'
+  | 'INTERNAR'
+  | 'TRANSFERIR'
+  | 'ENCAMINHAR'
+  | 'ALTA';
 
 export type ExaminationCategory = 'LABORATORY' | 'IMAGING' | 'CARDIOLOGY';
 
@@ -287,4 +298,97 @@ export interface SimulationStepResponse {
   currentState: PatientState;
   event: SessionEvent;
   appliedSummary: string;
+}
+
+export interface MedicationCatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  dosage: string;
+  route: string;
+  description: string;
+  allergenKeywords: string[];
+  isSafeInScenario: boolean;
+  alreadyAdministered?: boolean;
+}
+
+export interface AdministerMedicationPayload {
+  medicationCode: string;
+}
+
+export interface AdministerMedicationResponse {
+  medication: MedicationCatalogItem;
+  currentState: PatientState;
+  event: SessionEvent;
+}
+
+export interface InterventionCatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  description: string;
+  allergenKeywords: string[];
+  isAllowedInScenario: boolean;
+  alreadyPerformed?: boolean;
+}
+
+export interface PerformInterventionPayload {
+  interventionCode: string;
+}
+
+export interface PerformInterventionResponse {
+  intervention: InterventionCatalogItem;
+  currentState: PatientState;
+  event: SessionEvent;
+}
+
+export interface DiagnosisPayload {
+  primaryDiagnosis: string;
+  differentialDiagnoses: string[];
+  justification: string;
+}
+
+export interface DischargePayload {
+  decision: DischargeDecision;
+  dischargeNotes: string;
+}
+
+export interface EvaluationCriteria {
+  expectedFindingRegions: BodyRegion[];
+  minInterviewQuestions: number;
+  recommendedMedicationCodes: string[];
+  recommendedInterventionCodes: string[];
+  unnecessaryExamCodes: string[];
+  expectedDiagnosisKeywords: string[];
+  expectedDischargeDecisions: DischargeDecision[];
+  learningPoints: string[];
+}
+
+export interface EvaluationScoreItem {
+  category: string;
+  label: string;
+  pointsEarned: number;
+  maxPoints: number;
+  status: 'full' | 'partial' | 'missed';
+  details: string;
+}
+
+export interface EvaluationReportDto {
+  id: string;
+  sessionId: string;
+  primaryDiagnosis: string | null;
+  differentialDiagnoses: string[];
+  justification: string | null;
+  dischargeDecision: DischargeDecision | null;
+  dischargeNotes: string | null;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  breakdown: EvaluationScoreItem[];
+  strengths: string[];
+  omissions: string[];
+  unnecessaryExams: string[];
+  learningPoints: string[];
+  evaluatedAt: string;
 }

@@ -54,11 +54,48 @@ export const DEFAULT_SCENARIO_RULES: ScenarioRules = {
       diastolicDelta: -2,
       nextClinicalStatus: 'Estável',
     },
+    {
+      code: 'INSPECAO_LUVAS_NITRILICAS',
+      label: 'Inspeção com luvas nitrílicas (sem látex)',
+      description:
+        'Palpação e delimitação de bordas da lesão utilizando luvas nitrílicas livres de látex.',
+      heartRateDelta: -1,
+      nextClinicalStatus: 'Estável',
+    },
+    {
+      code: 'EMOLIENTE_NEUTRO',
+      label: 'Emoliente dermatológico neutro tópico',
+      description:
+        'Aplicação tópica suave sem corticoides ou fragrâncias para redução de ressecamento.',
+      heartRateDelta: -2,
+      painDelta: -1,
+      nextClinicalStatus: 'Confortável / Estável',
+    },
+    {
+      code: 'LORATADINA_10MG',
+      label: 'Loratadina 10 mg VO (fictício)',
+      description:
+        'Anti-histamínico oral não sedante para alívio do prurido leve sem interação com Dipirona.',
+      heartRateDelta: -2,
+      painDelta: -1,
+      nextClinicalStatus: 'Confortável / Estável',
+    },
+    {
+      code: 'PARACETAMOL_500MG',
+      label: 'Paracetamol 500 mg VO (fictício)',
+      description:
+        'Analgésico/antitérmico alternativo seguro para paciente com alergia à Dipirona.',
+      heartRateDelta: -1,
+      painDelta: -1,
+      nextClinicalStatus: 'Estável',
+    },
   ],
   forbiddenInterventions: [
     'CORTICOIDE_TOPICO_EMPIRICO',
     'ANTIBIOTICO_EV_IMEDIATO',
     'EXCISAO_CIRURGICA_IMEDIATA',
+    'DIPIRONA_500MG',
+    'CURATIVO_LUVAS_LATEX',
   ],
   timeDriftPer15Min: {
     heartRateDelta: 2,

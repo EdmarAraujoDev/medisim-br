@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from './modules/ai/ai.module';
+import { CareClosureModule } from './modules/care-closure/care-closure.module';
 import { DatabaseModule } from './modules/database/database.module';
 import { ExaminationsModule } from './modules/examinations/examinations.module';
 import { PatientsModule } from './modules/patients/patients.module';
@@ -16,6 +17,7 @@ import { SimulationModule } from './modules/simulation/simulation.module';
     SessionsModule,
     AiModule,
     ExaminationsModule,
+    CareClosureModule,
   ],
 })
 export class AppModule {}

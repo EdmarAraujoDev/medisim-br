@@ -1,12 +1,21 @@
 import type {
+  AdministerMedicationPayload,
+  AdministerMedicationResponse,
   AskQuestionPayload,
   AskQuestionResponse,
   CreateFindingPayload,
   CreateSessionPayload,
+  DiagnosisPayload,
+  DischargePayload,
+  EvaluationReportDto,
   ExaminationCatalogItem,
   ExaminationResultDto,
   Finding,
+  InterventionCatalogItem,
+  MedicationCatalogItem,
   PatientWithRecord,
+  PerformInterventionPayload,
+  PerformInterventionResponse,
   RequestExaminationPayload,
   ScenarioRules,
   ScenarioWithPatient,
@@ -165,5 +174,81 @@ export function triggerSimulationStep(
       method: 'POST',
       body: JSON.stringify(payload),
     },
+  );
+}
+
+export function fetchMedicationCatalog(
+  sessionId: string,
+): Promise<MedicationCatalogItem[]> {
+  return apiFetch<MedicationCatalogItem[]>(
+    `/sessions/${encodeURIComponent(sessionId)}/medications/catalog`,
+  );
+}
+
+export function administerMedication(
+  sessionId: string,
+  payload: AdministerMedicationPayload,
+): Promise<AdministerMedicationResponse> {
+  return apiFetch<AdministerMedicationResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/medications`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchInterventionCatalog(
+  sessionId: string,
+): Promise<InterventionCatalogItem[]> {
+  return apiFetch<InterventionCatalogItem[]>(
+    `/sessions/${encodeURIComponent(sessionId)}/interventions/catalog`,
+  );
+}
+
+export function performIntervention(
+  sessionId: string,
+  payload: PerformInterventionPayload,
+): Promise<PerformInterventionResponse> {
+  return apiFetch<PerformInterventionResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/interventions`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function saveDiagnosis(
+  sessionId: string,
+  payload: DiagnosisPayload,
+): Promise<unknown> {
+  return apiFetch<unknown>(
+    `/sessions/${encodeURIComponent(sessionId)}/diagnosis`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function dischargeSession(
+  sessionId: string,
+  payload: DischargePayload,
+): Promise<unknown> {
+  return apiFetch<unknown>(
+    `/sessions/${encodeURIComponent(sessionId)}/discharge`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchEvaluationReport(
+  sessionId: string,
+): Promise<EvaluationReportDto> {
+  return apiFetch<EvaluationReportDto>(
+    `/sessions/${encodeURIComponent(sessionId)}/evaluation`,
   );
 }

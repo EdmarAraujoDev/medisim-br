@@ -89,6 +89,7 @@ function createSessionFixture(): SessionWithPrismaRelations {
       specialty: 'Dermatologia',
       initialState: sampleState as unknown as SessionWithPrismaRelations['scenario']['initialState'],
       scenarioRules: null,
+      evaluationCriteria: null,
       createdAt: baseDate,
       updatedAt: baseDate,
     },

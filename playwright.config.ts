@@ -1,10 +1,11 @@
+import { env } from 'node:process';
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
+  forbidOnly: Boolean(env.CI),
+  retries: env.CI ? 1 : 0,
   workers: 1,
   reporter: [['list']],
   timeout: 45_000,
