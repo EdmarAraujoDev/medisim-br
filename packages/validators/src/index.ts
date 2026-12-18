@@ -1,4 +1,5 @@
 export {
+  allowedInterventionRuleSchema,
   askQuestionSchema,
   bodyRegionSchema,
   createFindingSchema,
@@ -11,7 +12,9 @@ export {
   patientStateSchema,
   reportedSymptomSchema,
   requestExaminationSchema,
+  scenarioRulesSchema,
   sessionIdParamSchema,
+  simulationStepSchema,
   vitalSignsSchema,
   type AskQuestionInput,
   type CreateFindingInput,
@@ -20,4 +23,5 @@ export {
   type PatientStateInput,
   type RequestExaminationInput,
   type SessionIdParam,
+  type SimulationStepInput,
 } from './clinical.schemas';

@@ -47,6 +47,7 @@ enum SessionEventType {
   EVOLUTION_UPDATED
   PATIENT_QUESTION_ASKED
   EXAMINATION_REQUESTED
+  SIMULATION_STEP
 }
 
 enum ExaminationCategory {
@@ -94,15 +95,16 @@ model PatientRecord {
 }
 
 model Scenario {
-  id           String   @id @default(uuid()) @db.Uuid
-  patientId    String   @map("patient_id") @db.Uuid
-  slug         String   @unique
-  title        String
-  description  String
-  specialty    String
-  initialState Json     @map("initial_state")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid()) @db.Uuid
+  patientId     String   @map("patient_id") @db.Uuid
+  slug          String   @unique
+  title         String
+  description   String
+  specialty     String
+  initialState  Json     @map("initial_state")
+  scenarioRules Json?    @map("scenario_rules")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   patient  Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
   sessions Session[]

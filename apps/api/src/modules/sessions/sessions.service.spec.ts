@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { PatientState } from '@medisim/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 import { SessionsService } from './sessions.service';
 
 const baseDate = new Date('2026-12-18T10:00:00.000Z');
@@ -107,7 +108,10 @@ describe('SessionsService', () => {
       ),
     } as unknown as PrismaService;
 
-    const service = new SessionsService(prismaMock);
+    const service = new SessionsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
     const result = await service.create({ scenarioId });
 
     expect(result.id).toBe(sessionId);
@@ -123,7 +127,10 @@ describe('SessionsService', () => {
       },
     } as unknown as PrismaService;
 
-    const service = new SessionsService(prismaMock);
+    const service = new SessionsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
 
     await expect(
       service.findOne('99999999-9999-4999-8999-999999999999'),
@@ -154,7 +161,14 @@ describe('SessionsService', () => {
         update: vi.fn().mockResolvedValue({}),
       },
       sessionEvent: {
-        create: vi.fn().mockResolvedValue({}),
+        create: vi.fn().mockResolvedValue({
+          id: 'ev-1',
+          sessionId,
+          type: 'FINDING_RECORDED',
+          description: 'Achado',
+          payload: null,
+          createdAt: baseDate,
+        }),
       },
     };
 
@@ -163,6 +177,7 @@ describe('SessionsService', () => {
         findUnique: vi.fn().mockResolvedValue({
           id: sessionId,
           currentState: sampleState,
+          scenario: { scenarioRules: null },
         }),
       },
       $transaction: vi.fn(
@@ -171,7 +186,10 @@ describe('SessionsService', () => {
       ),
     } as unknown as PrismaService;
 
-    const service = new SessionsService(prismaMock);
+    const service = new SessionsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
     const finding = await service.addFinding(sessionId, {
       bodyRegion: 'RIGHT_FOREARM',
       location: 'Antebraço direito, face anterior',

@@ -40,6 +40,7 @@ export const patientStateSchema = z.object({
   vitalSigns: vitalSignsSchema,
   consciousnessLevel: z.string().trim().min(1),
   generalAppearance: z.string().trim().min(1),
+  clinicalStatus: z.string().trim().min(1).optional(),
   evolutionNotes: z.array(z.string().trim().min(1)),
   activeLesions: z.array(lesionMarkerSchema),
   reportedSymptoms: z.array(reportedSymptomSchema).optional(),
@@ -121,6 +122,56 @@ export const requestExaminationSchema = z.object({
     .max(60, 'O código do exame excedeu o tamanho máximo.'),
 });
 
+export const allowedInterventionRuleSchema = z.object({
+  code: z.string().trim().min(2).max(60),
+  label: z.string().trim().min(2).max(120),
+  description: z.string().trim().min(2).max(300),
+  heartRateDelta: z.number().int().optional(),
+  systolicDelta: z.number().int().optional(),
+  diastolicDelta: z.number().int().optional(),
+  respiratoryRateDelta: z.number().int().optional(),
+  temperatureDelta: z.number().optional(),
+  oxygenDelta: z.number().int().optional(),
+  painDelta: z.number().int().optional(),
+  nextClinicalStatus: z.string().trim().min(2).max(80).optional(),
+});
+
+export const scenarioRulesSchema = z.object({
+  allowTimeProgression: z.boolean(),
+  maxTimeStepMinutes: z.number().int().positive().max(480),
+  allowedInterventions: z.array(allowedInterventionRuleSchema),
+  forbiddenInterventions: z.array(z.string().trim().min(1)),
+  timeDriftPer15Min: z.object({
+    heartRateDelta: z.number().int(),
+    systolicDelta: z.number().int(),
+    diastolicDelta: z.number().int(),
+    temperatureDelta: z.number(),
+    oxygenDelta: z.number().int(),
+    painDelta: z.number().int(),
+  }),
+});
+
+export const simulationStepSchema = z.object({
+  event: z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('time_elapsed'),
+      minutes: z
+        .number({ required_error: 'Informe os minutos decorridos.' })
+        .int('Os minutos devem ser um número inteiro.')
+        .min(1, 'O avanço mínimo de tempo é de 1 minuto.')
+        .max(240, 'O avanço máximo por etapa é de 240 minutos.'),
+    }),
+    z.object({
+      type: z.literal('intervention'),
+      interventionCode: z
+        .string({ required_error: 'Informe o código da intervenção.' })
+        .trim()
+        .min(2, 'Código de intervenção inválido.')
+        .max(60),
+    }),
+  ]),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type SessionIdParam = z.infer<typeof sessionIdParamSchema>;
 export type CreateFindingInput = z.infer<typeof createFindingSchema>;
@@ -128,3 +179,4 @@ export type PatientStateInput = z.infer<typeof patientStateSchema>;
 export type AskQuestionInput = z.infer<typeof askQuestionSchema>;
 export type PatientAgentResponse = z.infer<typeof patientAgentResponseSchema>;
 export type RequestExaminationInput = z.infer<typeof requestExaminationSchema>;
+export type SimulationStepInput = z.infer<typeof simulationStepSchema>;

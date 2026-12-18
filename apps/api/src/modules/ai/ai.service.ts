@@ -8,6 +8,7 @@ import type {
 import { type AskQuestionInput, patientStateSchema } from '@medisim/validators';
 import { mapSessionEvent } from '../../common/mappers/clinical.mapper';
 import { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 import { AiProviderClient } from './ai-provider.client';
 import { parseAndValidatePatientAgentResponse } from './ai-response.validator';
 import { buildPatientAgentPrompt } from './patient-agent.prompt';
@@ -23,6 +24,8 @@ export class AiService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AiProviderClient)
     private readonly aiProviderClient: AiProviderClient,
+    @Inject(SimulationService)
+    private readonly simulationService: SimulationService,
   ) {}
 
   async askQuestion(
@@ -95,21 +98,14 @@ export class AiService {
           ]
         : parsedState.evolutionNotes;
 
-    const updatedState: PatientState = {
+    const stateWithSymptoms: PatientState = {
       ...parsedState,
       reportedSymptoms: allReportedSymptoms,
       evolutionNotes: nextEvolutionNotes,
     };
 
     const savedEvent = await this.prisma.$transaction(async (tx) => {
-      await tx.session.update({
-        where: { id: sessionId },
-        data: {
-          currentState: updatedState as unknown as Prisma.InputJsonValue,
-        },
-      });
-
-      return tx.sessionEvent.create({
+      const questionEvent = await tx.sessionEvent.create({
         data: {
           sessionId,
           type: 'PATIENT_QUESTION_ASKED',
@@ -121,6 +117,21 @@ export class AiService {
           } as unknown as Prisma.InputJsonValue,
         },
       });
+
+      await this.simulationService.applyAndPersistInTransaction(tx, {
+        sessionId,
+        currentState: stateWithSymptoms,
+        scenarioRulesJson:
+          (session.scenario as { scenarioRules?: Prisma.JsonValue | null })
+            ?.scenarioRules ?? null,
+        event: {
+          type: 'question',
+          question: input.question,
+          discoveredSymptomsCount: newlyReported.length,
+        },
+      });
+
+      return questionEvent;
     });
 
     return {

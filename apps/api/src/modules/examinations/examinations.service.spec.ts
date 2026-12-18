@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { PatientState } from '@medisim/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 import { ExaminationsService } from './examinations.service';
 
 const baseDate = new Date('2026-12-18T11:50:00.000Z');
@@ -72,7 +73,10 @@ describe('ExaminationsService', () => {
       },
     } as unknown as PrismaService;
 
-    const service = new ExaminationsService(prismaMock);
+    const service = new ExaminationsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
     const catalog = await service.getCatalog(sessionId);
 
     expect(catalog).toHaveLength(2);
@@ -95,7 +99,10 @@ describe('ExaminationsService', () => {
       },
     } as unknown as PrismaService;
 
-    const service = new ExaminationsService(prismaMock);
+    const service = new ExaminationsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
 
     await expect(
       service.requestExamination('33333333-3333-4333-8333-333333333333', {
@@ -128,7 +135,10 @@ describe('ExaminationsService', () => {
       },
     } as unknown as PrismaService;
 
-    const service = new ExaminationsService(prismaMock);
+    const service = new ExaminationsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
 
     await expect(
       service.requestExamination('33333333-3333-4333-8333-333333333333', {
@@ -167,7 +177,14 @@ describe('ExaminationsService', () => {
         update: vi.fn().mockResolvedValue({}),
       },
       sessionEvent: {
-        create: vi.fn().mockResolvedValue({}),
+        create: vi.fn().mockResolvedValue({
+          id: 'ev-1',
+          sessionId,
+          type: 'EXAMINATION_REQUESTED',
+          description: 'Exame solicitado',
+          payload: null,
+          createdAt: baseDate,
+        }),
       },
     };
 
@@ -177,6 +194,7 @@ describe('ExaminationsService', () => {
           id: sessionId,
           scenarioId,
           currentState: sampleState,
+          scenario: { scenarioRules: null },
         }),
       },
       examination: {
@@ -198,7 +216,10 @@ describe('ExaminationsService', () => {
       ),
     } as unknown as PrismaService;
 
-    const service = new ExaminationsService(prismaMock);
+    const service = new ExaminationsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
     const created = await service.requestExamination(sessionId, {
       examinationCode: 'hemograma',
     });
@@ -250,7 +271,10 @@ describe('ExaminationsService', () => {
       },
     } as unknown as PrismaService;
 
-    const service = new ExaminationsService(prismaMock);
+    const service = new ExaminationsService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
     const list = await service.listRequested(sessionId);
 
     expect(prismaMock.examinationResult.updateMany).toHaveBeenCalledTimes(1);

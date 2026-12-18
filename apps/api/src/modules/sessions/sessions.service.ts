@@ -16,10 +16,15 @@ import {
   mapSessionDetail,
 } from '../../common/mappers/clinical.mapper';
 import { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 
 @Injectable()
 export class SessionsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(SimulationService)
+    private readonly simulationService: SimulationService,
+  ) {}
 
   async create(input: CreateSessionInput): Promise<SessionDetail> {
     const scenario = await this.prisma.scenario.findUnique({
@@ -90,6 +95,7 @@ export class SessionsService {
   ): Promise<Finding> {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
+      include: { scenario: { select: { scenarioRules: true } } },
     });
 
     if (!session) {
@@ -102,7 +108,7 @@ export class SessionsService {
     const regionLabel = BODY_REGION_LABELS[input.bodyRegion];
     const nextEvolutionNote = `[Achado — ${regionLabel}] ${input.location}: ${input.shape}, ${input.color}, superfície ${input.surface.toLowerCase()}.`;
 
-    const updatedState: PatientState = {
+    const stateWithNote: PatientState = {
       ...parsedState,
       evolutionNotes: [...parsedState.evolutionNotes, nextEvolutionNote],
     };
@@ -121,13 +127,6 @@ export class SessionsService {
         },
       });
 
-      await tx.session.update({
-        where: { id: sessionId },
-        data: {
-          currentState: updatedState as unknown as Prisma.InputJsonValue,
-        },
-      });
-
       await tx.sessionEvent.create({
         data: {
           sessionId,
@@ -138,6 +137,17 @@ export class SessionsService {
             bodyRegion: finding.bodyRegion,
             location: finding.location,
           },
+        },
+      });
+
+      await this.simulationService.applyAndPersistInTransaction(tx, {
+        sessionId,
+        currentState: stateWithNote,
+        scenarioRulesJson: session.scenario?.scenarioRules ?? null,
+        event: {
+          type: 'finding',
+          bodyRegion: input.bodyRegion,
+          location: input.location,
         },
       });
 

@@ -8,8 +8,11 @@ import type {
   Finding,
   PatientWithRecord,
   RequestExaminationPayload,
+  ScenarioRules,
   ScenarioWithPatient,
   SessionDetail,
+  SimulationStepPayload,
+  SimulationStepResponse,
 } from '@medisim/shared-types';
 
 const DEFAULT_API_URL = 'http://localhost:3000';
@@ -137,6 +140,27 @@ export function requestExamination(
 ): Promise<ExaminationResultDto> {
   return apiFetch<ExaminationResultDto>(
     `/sessions/${encodeURIComponent(sessionId)}/examinations`,
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchSimulationRules(
+  sessionId: string,
+): Promise<ScenarioRules> {
+  return apiFetch<ScenarioRules>(
+    `/sessions/${encodeURIComponent(sessionId)}/simulation/rules`,
+  );
+}
+
+export function triggerSimulationStep(
+  sessionId: string,
+  payload: SimulationStepPayload,
+): Promise<SimulationStepResponse> {
+  return apiFetch<SimulationStepResponse>(
+    `/sessions/${encodeURIComponent(sessionId)}/simulation/events`,
     {
       method: 'POST',
       body: JSON.stringify(payload),

@@ -1,7 +1,10 @@
 export { BODY_REGIONS, BODY_REGION_LABELS, type BodyRegion } from './body-region';
 export type {
+  AllowedInterventionRule,
   AskQuestionPayload,
   AskQuestionResponse,
+  ClinicalSimulationEvent,
+  ClinicalSimulationEventType,
   CreateFindingPayload,
   CreateSessionPayload,
   ExaminationCatalogItem,
@@ -21,11 +24,14 @@ export type {
   ReportedSymptom,
   RequestExaminationPayload,
   Scenario,
+  ScenarioRules,
   ScenarioWithPatient,
   Session,
   SessionDetail,
   SessionEvent,
   SessionEventType,
   SessionStatus,
+  SimulationStepPayload,
+  SimulationStepResponse,
   VitalSigns,
 } from './clinical';

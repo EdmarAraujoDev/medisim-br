@@ -1,4 +1,5 @@
 import { PrismaClient, type Prisma } from '@prisma/client';
+import { DEFAULT_SCENARIO_RULES } from '@medisim/clinical-rules';
 import type {
   ExaminationCategory,
   ExaminationTemplatePayload,
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
     consciousnessLevel: 'Lúcido e orientado em tempo e espaço (Glasgow 15)',
     generalAppearance:
       'Bom estado geral, corado, hidratado, acianótico, anictérico e afebril.',
+    clinicalStatus: 'Estável',
     evolutionNotes: [
       'Admissão em consultório simulado para avaliação dermatológica.',
       'Lesão visível em face anterior do antebraço direito aguardando inspeção e registro.',
@@ -112,6 +114,7 @@ async function main(): Promise<void> {
         'Cenário educacional de inspeção cutânea em paciente adulto com placa eritematosa descamativa em antebraço direito.',
       specialty: 'Dermatologia / Clínica Médica',
       initialState: initialState as unknown as Prisma.InputJsonValue,
+      scenarioRules: DEFAULT_SCENARIO_RULES as unknown as Prisma.InputJsonValue,
     },
     create: {
       patientId: patient.id,
@@ -121,6 +124,7 @@ async function main(): Promise<void> {
         'Cenário educacional de inspeção cutânea em paciente adulto com placa eritematosa descamativa em antebraço direito.',
       specialty: 'Dermatologia / Clínica Médica',
       initialState: initialState as unknown as Prisma.InputJsonValue,
+      scenarioRules: DEFAULT_SCENARIO_RULES as unknown as Prisma.InputJsonValue,
     },
   });
 

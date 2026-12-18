@@ -16,6 +16,7 @@ medisim-br/
 │   ├── api/                 # Backend NestJS + Prisma ORM (porta 3000)
 │   └── web/                 # Frontend React + Vite + Tailwind + Three.js/R3F (porta 5173)
 ├── packages/
+│   ├── clinical-rules/      # Motor clínico determinístico puro (sem IA)
 │   ├── shared-types/        # Contratos de domínio e enum BodyRegion
 │   └── validators/          # Schemas Zod compartilhados em pt-BR
 ├── prisma/
@@ -104,6 +105,8 @@ Acesse **`http://localhost:5173`** no navegador.
 - `GET /sessions/:id/examinations/catalog` — Lista exames disponíveis no cenário (sem expor os resultados antecipadamente).
 - `POST /sessions/:id/examinations` — Verifica disponibilidade no cenário, solicita o exame para a sessão com tempo de processamento simulado e registra `EXAMINATION_REQUESTED` em `session_events`.
 - `GET /sessions/:id/examinations` — Retorna apenas os exames já solicitados na sessão (liberando tabelas laboratoriais, imagens e laudos após o processamento).
+- `GET /sessions/:id/simulation/rules` — Retorna as regras e intervenções permitidas pelo cenário da sessão.
+- `POST /sessions/:id/simulation/events` — Executa avanço temporal (`time_elapsed`) ou intervenção clínica (`intervention`) pelo motor determinístico e persiste o novo `PatientState` em `session_events`.
 
 ---
 

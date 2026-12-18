@@ -10,7 +10,8 @@ export type SessionEventType =
   | 'FINDING_RECORDED'
   | 'EVOLUTION_UPDATED'
   | 'PATIENT_QUESTION_ASKED'
-  | 'EXAMINATION_REQUESTED';
+  | 'EXAMINATION_REQUESTED'
+  | 'SIMULATION_STEP';
 
 export type ExaminationCategory = 'LABORATORY' | 'IMAGING' | 'CARDIOLOGY';
 
@@ -76,6 +77,7 @@ export interface PatientState {
   vitalSigns: VitalSigns;
   consciousnessLevel: string;
   generalAppearance: string;
+  clinicalStatus?: string;
   evolutionNotes: string[];
   activeLesions: LesionMarker[];
   reportedSymptoms?: ReportedSymptom[];
@@ -211,4 +213,78 @@ export interface ExaminationResultDto {
 
 export interface RequestExaminationPayload {
   examinationCode: string;
+}
+
+export type ClinicalSimulationEventType =
+  | 'question'
+  | 'finding'
+  | 'examination'
+  | 'time_elapsed'
+  | 'intervention';
+
+export type ClinicalSimulationEvent =
+  | {
+      type: 'question';
+      question: string;
+      discoveredSymptomsCount: number;
+    }
+  | {
+      type: 'finding';
+      bodyRegion: BodyRegion;
+      location: string;
+    }
+  | {
+      type: 'examination';
+      code: string;
+      name: string;
+    }
+  | {
+      type: 'time_elapsed';
+      minutes: number;
+    }
+  | {
+      type: 'intervention';
+      interventionCode: string;
+      label?: string;
+    };
+
+export interface AllowedInterventionRule {
+  code: string;
+  label: string;
+  description: string;
+  heartRateDelta?: number;
+  systolicDelta?: number;
+  diastolicDelta?: number;
+  respiratoryRateDelta?: number;
+  temperatureDelta?: number;
+  oxygenDelta?: number;
+  painDelta?: number;
+  nextClinicalStatus?: string;
+}
+
+export interface ScenarioRules {
+  allowTimeProgression: boolean;
+  maxTimeStepMinutes: number;
+  allowedInterventions: AllowedInterventionRule[];
+  forbiddenInterventions: string[];
+  timeDriftPer15Min: {
+    heartRateDelta: number;
+    systolicDelta: number;
+    diastolicDelta: number;
+    temperatureDelta: number;
+    oxygenDelta: number;
+    painDelta: number;
+  };
+}
+
+export interface SimulationStepPayload {
+  event:
+    | { type: 'time_elapsed'; minutes: number }
+    | { type: 'intervention'; interventionCode: string };
+}
+
+export interface SimulationStepResponse {
+  currentState: PatientState;
+  event: SessionEvent;
+  appliedSummary: string;
 }

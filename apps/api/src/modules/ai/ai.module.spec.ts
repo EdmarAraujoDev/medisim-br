@@ -3,6 +3,7 @@ import type { PatientState } from '@medisim/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionWithPrismaRelations } from '../../common/mappers/clinical.mapper';
 import type { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 import type { AiProviderClient } from './ai-provider.client';
 import { parseAndValidatePatientAgentResponse } from './ai-response.validator';
 import { AiService } from './ai.service';
@@ -87,6 +88,7 @@ function createSessionFixture(): SessionWithPrismaRelations {
       description: 'Descrição do cenário',
       specialty: 'Dermatologia',
       initialState: sampleState as unknown as SessionWithPrismaRelations['scenario']['initialState'],
+      scenarioRules: null,
       createdAt: baseDate,
       updatedAt: baseDate,
     },
@@ -243,7 +245,11 @@ describe('Filtro de contexto e validação da IA (apps/api/src/modules/ai)', () 
       ),
     } as unknown as AiProviderClient;
 
-    const service = new AiService(prismaMock, aiClientMock);
+    const service = new AiService(
+      prismaMock,
+      aiClientMock,
+      new SimulationService(prismaMock),
+    );
     const result = await service.askQuestion(sessionFixture.id, {
       question: 'A mancha descama?',
     });
@@ -278,7 +284,11 @@ describe('Filtro de contexto e validação da IA (apps/api/src/modules/ai)', () 
       generateReply: vi.fn().mockResolvedValue('{"unexpected": true}'),
     } as unknown as AiProviderClient;
 
-    const service = new AiService(prismaMock, aiClientMock);
+    const service = new AiService(
+      prismaMock,
+      aiClientMock,
+      new SimulationService(prismaMock),
+    );
 
     await expect(
       service.askQuestion(sessionFixture.id, {
@@ -300,7 +310,11 @@ describe('Filtro de contexto e validação da IA (apps/api/src/modules/ai)', () 
       generateReply: vi.fn(),
     } as unknown as AiProviderClient;
 
-    const service = new AiService(prismaMock, aiClientMock);
+    const service = new AiService(
+      prismaMock,
+      aiClientMock,
+      new SimulationService(prismaMock),
+    );
 
     await expect(
       service.askQuestion('99999999-9999-4999-8999-999999999999', {

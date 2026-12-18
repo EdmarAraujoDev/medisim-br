@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@medisim/clinical-rules": "workspace:*",
     "@medisim/shared-types": "workspace:*",
     "@medisim/validators": "workspace:*",
     "@nestjs/common": "^11.0.11",

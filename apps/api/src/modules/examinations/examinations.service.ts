@@ -23,6 +23,7 @@ import {
 } from '@medisim/validators';
 import { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 
 type ExaminationResultWithDefinition = PrismaExaminationResult & {
   examination: PrismaExamination;
@@ -59,7 +60,11 @@ function mapExaminationResult(
 
 @Injectable()
 export class ExaminationsService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(SimulationService)
+    private readonly simulationService: SimulationService,
+  ) {}
 
   async getCatalog(sessionId: string): Promise<ExaminationCatalogItem[]> {
     const session = await this.prisma.session.findUnique({
@@ -109,6 +114,7 @@ export class ExaminationsService {
   ): Promise<ExaminationResultDto> {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
+      include: { scenario: { select: { scenarioRules: true } } },
     });
 
     if (!session) {
@@ -176,13 +182,6 @@ export class ExaminationsService {
         include: { examination: true },
       });
 
-      await tx.session.update({
-        where: { id: sessionId },
-        data: {
-          currentState: updatedState as unknown as Prisma.InputJsonValue,
-        },
-      });
-
       await tx.sessionEvent.create({
         data: {
           sessionId,
@@ -194,6 +193,17 @@ export class ExaminationsService {
             name: examination.name,
             category: examination.category,
           },
+        },
+      });
+
+      await this.simulationService.applyAndPersistInTransaction(tx, {
+        sessionId,
+        currentState: updatedState,
+        scenarioRulesJson: session.scenario?.scenarioRules ?? null,
+        event: {
+          type: 'examination',
+          code: examination.code,
+          name: examination.name,
         },
       });
 

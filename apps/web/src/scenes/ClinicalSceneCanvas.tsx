@@ -16,6 +16,7 @@ import {
 } from './ClinicalCameraControls';
 import { ClinicalRoomAndStretcher } from './ClinicalRoomAndStretcher';
 import { HumanoidPatient } from './HumanoidPatient';
+import { MultiparametricMonitor3D } from './MultiparametricMonitor3D';
 import { WebGL2Fallback } from './WebGL2Fallback';
 import { CLICKABLE_HUMANOID_REGIONS } from './scene-resources';
 import { detectWebGL2Support } from './webgl-support';
@@ -201,6 +202,10 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
 
           <Suspense fallback={null}>
             <ClinicalRoomAndStretcher />
+            <MultiparametricMonitor3D
+              vitalSigns={session.currentState.vitalSigns}
+              clinicalStatus={session.currentState.clinicalStatus}
+            />
             <HumanoidPatient
               isExamMode={isExamMode}
               selectedRegion={selectedRegion}
