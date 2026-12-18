@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-clinical-950: #0a2240;
+  --color-clinical-900: #0f3057;
+  --color-clinical-800: #164273;
+  --color-clinical-700: #1d5694;
+  --color-clinical-600: #256bb5;
+  --color-clinical-100: #e8f0f8;
+  --color-clinical-50: #f4f8fc;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+  }
+}
