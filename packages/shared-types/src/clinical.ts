@@ -2,7 +2,18 @@ import type { BodyRegion } from './body-region';
 
 export type PatientSex = 'MASCULINO' | 'FEMININO' | 'OUTRO';
 
-export type SessionStatus = 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
+export type ClinicalStatus =
+  | 'stable'
+  | 'warning'
+  | 'critical'
+  | 'cardiac_arrest'
+  | 'deceased';
+
+export type SessionStatus =
+  | 'ACTIVE'
+  | 'COMPLETED'
+  | 'ENDED_DECEASED'
+  | 'ARCHIVED';
 
 export type SessionEventType =
   | 'SESSION_STARTED'
@@ -16,7 +27,8 @@ export type SessionEventType =
   | 'INTERVENTION_PERFORMED'
   | 'EQUIPMENT_USED'
   | 'DIAGNOSIS_RECORDED'
-  | 'SESSION_DISCHARGED';
+  | 'SESSION_DISCHARGED'
+  | 'PATIENT_DECEASED';
 
 export type EquipmentStatus = 'idle' | 'in_use' | 'unavailable';
 
@@ -93,6 +105,11 @@ export interface PatientState {
   consciousnessLevel: string;
   generalAppearance: string;
   clinicalStatus?: string;
+  statusStage?: ClinicalStatus;
+  causeOfDeath?: string | null;
+  pendingCauseOfDeath?: string | null;
+  rescueWindowActionsLeft?: number | null;
+  irrelevantActionsCount?: number;
   evolutionNotes: string[];
   activeLesions: LesionMarker[];
   reportedSymptoms?: ReportedSymptom[];
@@ -105,6 +122,10 @@ export interface Scenario {
   title: string;
   description: string;
   specialty: string;
+  difficulty: ScenarioDifficulty;
+  triageLevel: TriageLevel;
+  estimatedMinutes: number;
+  sceneConfig: SceneConfig | null;
   initialState: PatientState;
   createdAt: string;
   updatedAt: string;
@@ -207,6 +228,7 @@ export interface ExaminationCatalogItem {
   description: string;
   processingDelayMs: number;
   alreadyRequested?: boolean;
+  matchedAllergy?: string | null;
 }
 
 export interface ExaminationResultDto {
@@ -235,7 +257,9 @@ export type ClinicalSimulationEventType =
   | 'finding'
   | 'examination'
   | 'time_elapsed'
-  | 'intervention';
+  | 'intervention'
+  | 'allergic_medication'
+  | 'equipment';
 
 export type ClinicalSimulationEvent =
   | {
@@ -261,6 +285,18 @@ export type ClinicalSimulationEvent =
       type: 'intervention';
       interventionCode: string;
       label?: string;
+    }
+  | {
+      type: 'allergic_medication';
+      medicationCode: string;
+      medicationName: string;
+      allergen: string;
+    }
+  | {
+      type: 'equipment';
+      equipmentCode: string;
+      equipmentName: string;
+      action: 'activate' | 'deactivate';
     };
 
 export interface AllowedInterventionRule {
@@ -353,6 +389,7 @@ export interface UseEquipmentResponse {
   equipment: EquipmentItemDto;
   event: SessionEvent;
   readingSummary: string;
+  currentState?: PatientState;
 }
 
 export interface AdministerMedicationResponse {
@@ -396,12 +433,27 @@ export interface DischargePayload {
 export interface EvaluationCriteria {
   expectedFindingRegions: BodyRegion[];
   minInterviewQuestions: number;
+  keyQuestions?: string[];
+  essentialExamCodes?: string[];
   recommendedMedicationCodes: string[];
   recommendedInterventionCodes: string[];
   unnecessaryExamCodes: string[];
   expectedDiagnosisKeywords: string[];
   expectedDischargeDecisions: DischargeDecision[];
+  criticalEarlyActions?: CriticalEarlyActionsRule;
   learningPoints: string[];
+}
+
+export interface CriticalEarlyActionsRule {
+  /** Quantidade de eventos clínicos iniciais (exceto SESSION_STARTED) considerados. */
+  withinEvents: number;
+  /** Basta cumprir uma das ações para evitar a penalidade. */
+  anyOf: Array<{
+    type: 'EXAMINATION_REQUESTED' | 'EQUIPMENT_USED';
+    code: string;
+  }>;
+  penaltyPoints: number;
+  message: string;
 }
 
 export interface EvaluationScoreItem {
@@ -429,5 +481,116 @@ export interface EvaluationReportDto {
   omissions: string[];
   unnecessaryExams: string[];
   learningPoints: string[];
+  isDeceased?: boolean;
+  causeOfDeath?: string | null;
+  recommendedRescueAction?: string | null;
   evaluatedAt: string;
+}
+
+export type UserRole = 'STUDENT' | 'INSTRUCTOR';
+
+export type ScenarioDifficulty = 'BASICO' | 'INTERMEDIARIO' | 'AVANCADO';
+
+export type TriageLevel = 'AZUL' | 'VERDE' | 'AMARELO' | 'LARANJA' | 'VERMELHO';
+
+export type ScenarioProgressStatus = 'NEW' | 'IN_PROGRESS' | 'COMPLETED';
+
+export interface SceneHotspotConfig {
+  region: BodyRegion;
+  label: string;
+  /** Posição em coordenadas de mundo com o paciente em decúbito dorsal. */
+  position3D: [number, number, number];
+  description: string;
+}
+
+export interface DialogueSymptomTemplate {
+  id: string;
+  label: string;
+  bodyRegion: BodyRegion | null;
+  onset: string | null;
+  intensity: string | null;
+}
+
+export interface DialogueEntry {
+  /** Expressão regular (sem delimitadores, case-insensitive) aplicada à pergunta. */
+  pattern: string;
+  answer: string;
+  symptoms?: DialogueSymptomTemplate[];
+}
+
+export interface AccessoryTrigger {
+  accessory: 'oxygenMask' | 'ivAccess';
+  /** Códigos de medicações/intervenções que ativam o acessório 3D. */
+  codes: string[];
+}
+
+export interface SceneConfig {
+  initialPose: 'supine' | 'elevated';
+  initialAccessories: { oxygenMask: boolean; ivAccess: boolean };
+  hotspots: SceneHotspotConfig[];
+  accessoryTriggers: AccessoryTrigger[];
+  suggestedQuestions: string[];
+  dialogue: DialogueEntry[];
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  institution: string | null;
+  courseOrSpecialty: string;
+  avatarInitials: string;
+  createdAt: string;
+}
+
+export interface UserStats {
+  totalSessions: number;
+  completedCases: number;
+  activeSessions: number;
+  averageScore: number | null;
+}
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+export interface AuthResponse extends AuthTokens {
+  user: AuthUser;
+}
+
+export interface AuthProfileResponse {
+  user: AuthUser;
+  stats: UserStats;
+}
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  institution?: string;
+  courseOrSpecialty: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface UpdateProfilePayload {
+  name?: string;
+  institution?: string | null;
+  courseOrSpecialty?: string;
+}
+
+export interface ScenarioUserProgress {
+  status: ScenarioProgressStatus;
+  sessionId: string | null;
+  scorePercentage: number | null;
+}
+
+export interface ScenarioCatalogItem extends ScenarioWithPatient {
+  userProgress: ScenarioUserProgress;
 }

@@ -115,4 +115,74 @@ describe('SimulationService', () => {
       }),
     ).rejects.toThrow(NotFoundException);
   });
+
+  it('encerra sessão como ENDED_DECEASED, registra PATIENT_DECEASED e bloqueia novas ações', async () => {
+    const sessionId = '33333333-3333-4333-8333-333333333333';
+    const arrestState: PatientState = {
+      ...sampleState,
+      statusStage: 'cardiac_arrest',
+      rescueWindowActionsLeft: 1,
+      pendingCauseOfDeath: 'Parada cardiorrespiratória não revertida',
+    };
+
+    const txMock = {
+      session: { update: vi.fn().mockResolvedValue({}) },
+      sessionEvent: {
+        create: vi.fn().mockResolvedValue({
+          id: 'ev-deceased',
+          sessionId,
+          type: 'SIMULATION_STEP',
+          description: 'Óbito simulado',
+          payload: {},
+          createdAt: baseDate,
+        }),
+      },
+    };
+
+    const prismaMock = {
+      session: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: sessionId,
+          status: 'ACTIVE',
+          currentState: arrestState,
+          scenario: { scenarioRules: DEFAULT_SCENARIO_RULES },
+        }),
+      },
+      $transaction: vi.fn(
+        async (callback: (tx: typeof txMock) => Promise<unknown>) =>
+          callback(txMock),
+      ),
+    } as unknown as PrismaService;
+
+    const service = new SimulationService(prismaMock);
+    const result = await service.stepSession(sessionId, {
+      type: 'time_elapsed',
+      minutes: 15,
+    });
+
+    expect(result.currentState.statusStage).toBe('deceased');
+    expect(result.currentState.vitalSigns.heartRate).toBe(0);
+    expect(txMock.session.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'ENDED_DECEASED' }),
+      }),
+    );
+    expect(txMock.sessionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: 'PATIENT_DECEASED' }),
+      }),
+    );
+
+    // Bloqueia ações posteriores quando já está ENDED_DECEASED
+    (prismaMock.session.findUnique as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      id: sessionId,
+      status: 'ENDED_DECEASED',
+      currentState: result.currentState,
+      scenario: { scenarioRules: DEFAULT_SCENARIO_RULES },
+    });
+
+    await expect(
+      service.stepSession(sessionId, { type: 'time_elapsed', minutes: 15 }),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

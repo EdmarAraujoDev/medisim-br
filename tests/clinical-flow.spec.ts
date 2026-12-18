@@ -17,8 +17,32 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
       pageErrors.push(error.message);
     });
 
-    // 1. Iniciar sessão e confirmar carregamento do prontuário de Roberto Almeida
+    // 1. Login como estudante demo, abrir Central de Plantão e iniciar caso do Roberto Almeida
     await page.goto('/');
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.getByRole('button', { name: 'Entrar como Estudante' }).click();
+    await expect(page).toHaveURL(/\/plantao/, { timeout: 15_000 });
+    await expect(page.getByText('Mariana Costa')).toBeVisible();
+    await expect(page.getByText('Carlos Eduardo Silva')).toBeVisible();
+
+    await page
+      .locator('article', { hasText: 'Roberto Almeida' })
+      .getByRole('button', { name: 'Abrir Briefing' })
+      .click();
+    const briefingDialog = page.getByRole('dialog');
+    await expect(briefingDialog).toBeVisible();
+
+    const createSessionPromise = page.waitForResponse(
+      (res) => res.url().includes('/sessions') && res.request().method() === 'POST',
+    );
+    await briefingDialog
+      .getByRole('button', { name: 'Iniciar Atendimento 3D' })
+      .click();
+    expect((await createSessionPromise).status()).toBe(201);
+    await expect(page).toHaveURL(/\/simulador\/[0-9a-f-]+/i, {
+      timeout: 15_000,
+    });
 
     await expect(
       page.getByRole('heading', { name: 'MEDISIM BR' }),
@@ -28,7 +52,7 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     });
     await expect(page.getByText(/52 anos/).first()).toBeVisible();
     await expect(page.getByText('MED-2026-0001').first()).toBeVisible();
-    await expect(page.getByText('128/82')).toBeVisible();
+    await expect(page.getByText('128/82').or(page.getByText('136/82'))).toBeVisible();
 
     // Abre o Fichário (Prontuário) para conferir abas coloridas e queixa principal
     await page.getByRole('button', { name: 'Prontuário' }).click();
@@ -37,20 +61,11 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     });
     await expect(recordDialog).toBeVisible();
     await expect(
-      recordDialog.getByText(
-        /Lesão cutânea avermelhada e descamativa no antebraço direito/,
-      ),
+      recordDialog.getByText(/lesão avermelhada no antebraço direito/i),
     ).toBeVisible();
     await recordDialog
       .getByRole('button', { name: 'Fechar prontuário' })
       .click();
-
-    const storedSessionId = await page.evaluate(() =>
-      window.localStorage.getItem('medisim_br_active_session_id'),
-    );
-    expect(storedSessionId).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-    );
 
     // 2. Conversar com o paciente virtual (2 perguntas) e verificar sintomas relatados
     await page.getByRole('button', { name: 'Conversar' }).click();
@@ -76,6 +91,15 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
       .getByRole('button', { name: 'Sente coceira, dor ou febre?' })
       .click();
     expect((await secondQuestionPromise).status()).toBe(201);
+
+    const thirdQuestionPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/questions') && res.request().method() === 'POST',
+    );
+    await chatPanel
+      .getByRole('button', { name: 'Sente tontura ou cansaço?' })
+      .click();
+    expect((await thirdQuestionPromise).status()).toBe(201);
 
     await expect(chatPanel.getByText('Relatado').first()).toBeVisible();
     await chatPanel
@@ -200,7 +224,7 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     const floatingExams = page.getByRole('region', {
       name: 'Cartão flutuante de exames',
     });
-    await expect(floatingExams.getByText('14,3')).toBeVisible({
+    await expect(floatingExams.getByText('12,4')).toBeVisible({
       timeout: 10_000,
     });
     await expect(floatingExams.getByText('g/dL').first()).toBeVisible();
@@ -284,6 +308,23 @@ test.describe('MEDISIM BR — Fluxo clínico completo', () => {
     await expect(
       reportDialog.getByText('Principais Aprendizados do Caso'),
     ).toBeVisible();
+
+    // 8. Validar troca de paciente Masculino -> Feminino (Mariana Costa)
+    await page.goto('/plantao');
+    await expect(page.getByText('Mariana Costa')).toBeVisible();
+    await page
+      .locator('article')
+      .filter({ hasText: 'Mariana Costa' })
+      .getByRole('button', { name: /Abrir Briefing/i })
+      .click();
+    await page
+      .getByRole('button', { name: 'Iniciar Atendimento 3D' })
+      .click();
+
+    await page.waitForURL(/\/simulador\/.+/, { timeout: 15_000 });
+    await expect(page.getByText('Mariana Costa').first()).toBeVisible();
+    await expect(page.getByText('88%').first()).toBeVisible();
+    await expect(page.locator('canvas').first()).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

@@ -43,16 +43,28 @@ export function useSessionEquipments(sessionId: string | undefined) {
           if (!current) {
             return current;
           }
+          const nextState = result.currentState ?? current.currentState;
+          const nextStatus =
+            nextState.statusStage === 'deceased'
+              ? 'ENDED_DECEASED'
+              : current.status;
           return {
             ...current,
+            status: nextStatus,
+            currentState: nextState,
             events: [...current.events, result.event],
           };
         },
       );
       showToast('info', result.readingSummary);
-      await queryClient.invalidateQueries({
-        queryKey: ['session-equipments', sessionId],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['session-equipments', sessionId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['session', sessionId],
+        }),
+      ]);
     },
     onError: (error: unknown) => {
       const text =

@@ -142,7 +142,8 @@ export class AiProviderClient {
 
     if (/(diagn[oó]stico|doen[cç]a|o que eu tenho|o que [eé] isso)/i.test(q)) {
       return JSON.stringify({
-        answer: `Doutor(a), eu não sei dizer o que é essa mancha no meu antebraço direito. Vim justamente para o senhor(a) avaliar e me orientar.`,
+        answer:
+          'Doutor(a), eu não sei dizer exatamente o que tenho. Vim justamente para o(a) senhor(a) me avaliar e orientar.',
         reportedSymptoms: [],
       });
     }
@@ -160,6 +161,35 @@ export class AiProviderClient {
       return JSON.stringify({
         answer: `${allergiesText} ${medsText}`,
         reportedSymptoms: [],
+      });
+    }
+
+    // Usa o roteiro de diálogo específico do cenário quando disponível
+    if (context.dialogue && context.dialogue.length > 0) {
+      for (const entry of context.dialogue) {
+        try {
+          const regex = new RegExp(entry.pattern, 'i');
+          if (regex.test(q)) {
+            return JSON.stringify({
+              answer: entry.answer,
+              reportedSymptoms: (entry.symptoms ?? []).map((symptom) => ({
+                ...symptom,
+                status: 'reported' as const,
+              })),
+            });
+          }
+        } catch {
+          // Ignora padrão inválido
+        }
+      }
+
+      const firstEntry = context.dialogue[0];
+      return JSON.stringify({
+        answer: `Olá, doutor(a), sou ${firstName}. ${context.chiefComplaint}`,
+        reportedSymptoms: (firstEntry?.symptoms ?? []).map((symptom) => ({
+          ...symptom,
+          status: 'reported' as const,
+        })),
       });
     }
 

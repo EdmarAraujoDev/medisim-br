@@ -1,4 +1,8 @@
-import type { BodyRegion, PatientSex } from '@medisim/shared-types';
+import type {
+  BodyRegion,
+  DialogueEntry,
+  PatientSex,
+} from '@medisim/shared-types';
 
 export interface AllowedPatientContext {
   patientName: string;
@@ -22,4 +26,5 @@ export interface AllowedPatientContext {
     question: string;
     answer: string;
   }>;
+  dialogue?: DialogueEntry[];
 }

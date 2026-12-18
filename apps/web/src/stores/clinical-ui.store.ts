@@ -29,6 +29,7 @@ export interface ClinicalToast {
 }
 
 interface ClinicalUiState {
+  activeSessionId: string | null;
   activeRecordTab: RecordTabId;
   activeRightTab: RightPanelTabId;
   isExamMode: boolean;
@@ -50,7 +51,19 @@ interface ClinicalUiState {
   quality3D: Quality3DLevel;
   cameraResetTick: number;
   selectedRegion: BodyRegion | null;
+  preselectedExamCode: string | null;
+  preselectedMedicationCode: string | null;
+  preselectedInterventionCode: string | null;
+  expandedExamImage: { url: string; alt: string; title: string } | null;
+  isSpeechBubbleOpen: boolean;
   toast: ClinicalToast | null;
+  resetForSession: (
+    sessionId: string | null,
+    initialScene?: {
+      initialPose?: PatientPoseId;
+      initialAccessories?: ClinicalAccessoriesState;
+    },
+  ) => void;
   setActiveRecordTab: (tab: RecordTabId) => void;
   openProntuarioTab: (tab: RecordTabId) => void;
   setProntuarioOpen: (open: boolean) => void;
@@ -78,11 +91,24 @@ interface ClinicalUiState {
   setQuality3D: (quality: Quality3DLevel) => void;
   requestCameraReset: () => void;
   setSelectedRegion: (region: BodyRegion | null) => void;
+  openExamWithPreselect: (code: string | null) => void;
+  openMedicationWithPreselect: (code: string | null) => void;
+  openInterventionWithPreselect: (code: string | null) => void;
+  setExpandedExamImage: (
+    image: { url: string; alt: string; title: string } | null,
+  ) => void;
+  setSpeechBubbleOpen: (open: boolean) => void;
   showToast: (kind: ClinicalToast['kind'], text: string) => void;
   clearToast: () => void;
 }
 
-export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
+const DEFAULT_ACCESSORIES: ClinicalAccessoriesState = {
+  oxygenMask: false,
+  ivAccess: false,
+};
+
+export const useClinicalUiStore = create<ClinicalUiState>((set, get) => ({
+  activeSessionId: null,
   activeRecordTab: 'identificacao',
   activeRightTab: 'vitais',
   isExamMode: true,
@@ -94,10 +120,7 @@ export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
   patientPose: 'supine',
   cameraPreset: 'overview',
   cameraPresetTick: 0,
-  accessories: {
-    oxygenMask: false,
-    ivAccess: false,
-  },
+  accessories: { ...DEFAULT_ACCESSORIES },
   isChatOpen: false,
   isExamCatalogOpen: false,
   isMedicationModalOpen: false,
@@ -107,7 +130,48 @@ export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
   quality3D: 'equilibrada',
   cameraResetTick: 0,
   selectedRegion: null,
+  preselectedExamCode: null,
+  preselectedMedicationCode: null,
+  preselectedInterventionCode: null,
+  expandedExamImage: null,
+  isSpeechBubbleOpen: false,
   toast: null,
+  resetForSession: (sessionId, initialScene) => {
+    const currentId = get().activeSessionId;
+    if (sessionId !== null && currentId === sessionId) {
+      return;
+    }
+    set((state) => ({
+      activeSessionId: sessionId,
+      activeRecordTab: 'identificacao',
+      activeRightTab: 'vitais',
+      isExamMode: true,
+      isFocusMode: false,
+      isProntuarioOpen: false,
+      isExamsFloatingOpen: false,
+      isFindingsFloatingOpen: false,
+      isSimulationPaused: false,
+      patientPose: initialScene?.initialPose ?? 'supine',
+      cameraPreset: 'overview',
+      cameraPresetTick: state.cameraPresetTick + 1,
+      accessories: initialScene?.initialAccessories
+        ? { ...initialScene.initialAccessories }
+        : { ...DEFAULT_ACCESSORIES },
+      isChatOpen: false,
+      isExamCatalogOpen: false,
+      isMedicationModalOpen: false,
+      isInterventionModalOpen: false,
+      isDiagnosisModalOpen: false,
+      isEvaluationReportOpen: false,
+      selectedRegion: null,
+      preselectedExamCode: null,
+      preselectedMedicationCode: null,
+      preselectedInterventionCode: null,
+      expandedExamImage: null,
+      isSpeechBubbleOpen: false,
+      toast: null,
+    }));
+  },
   setActiveRecordTab: (activeRecordTab) => set({ activeRecordTab }),
   openProntuarioTab: (activeRecordTab) =>
     set({ activeRecordTab, isProntuarioOpen: true }),
@@ -137,8 +201,13 @@ export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
   setExamMode: (isExamMode) => set({ isExamMode }),
   toggleFocusMode: () => set((state) => ({ isFocusMode: !state.isFocusMode })),
   setFocusMode: (isFocusMode) => set({ isFocusMode }),
-  toggleChat: () => set((state) => ({ isChatOpen: !state.isChatOpen })),
-  setChatOpen: (isChatOpen) => set({ isChatOpen }),
+  toggleChat: () =>
+    set((state) => ({
+      isChatOpen: !state.isChatOpen,
+      isSpeechBubbleOpen: !state.isChatOpen,
+    })),
+  setChatOpen: (isChatOpen) =>
+    set({ isChatOpen, isSpeechBubbleOpen: isChatOpen }),
   toggleExamCatalog: () =>
     set((state) => ({ isExamCatalogOpen: !state.isExamCatalogOpen })),
   setExamCatalogOpen: (isExamCatalogOpen) => set({ isExamCatalogOpen }),
@@ -158,6 +227,24 @@ export const useClinicalUiStore = create<ClinicalUiState>((set) => ({
       cameraResetTick: state.cameraResetTick + 1,
     })),
   setSelectedRegion: (selectedRegion) => set({ selectedRegion }),
+  openExamWithPreselect: (preselectedExamCode) =>
+    set({
+      preselectedExamCode,
+      isExamCatalogOpen: true,
+      isExamsFloatingOpen: true,
+    }),
+  openMedicationWithPreselect: (preselectedMedicationCode) =>
+    set({
+      preselectedMedicationCode,
+      isMedicationModalOpen: true,
+    }),
+  openInterventionWithPreselect: (preselectedInterventionCode) =>
+    set({
+      preselectedInterventionCode,
+      isInterventionModalOpen: true,
+    }),
+  setExpandedExamImage: (expandedExamImage) => set({ expandedExamImage }),
+  setSpeechBubbleOpen: (isSpeechBubbleOpen) => set({ isSpeechBubbleOpen }),
   showToast: (kind, text) =>
     set({ toast: { id: Date.now(), kind, text } }),
   clearToast: () => set({ toast: null }),

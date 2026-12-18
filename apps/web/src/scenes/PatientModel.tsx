@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type ThreeEvent, useThree } from '@react-three/fiber';
+import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import {
   BODY_REGION_LABELS,
   type BodyRegion,
   type LesionMarker,
+  type PatientSex,
+  type SceneHotspotConfig,
 } from '@medisim/shared-types';
 import * as THREE from 'three';
 import type {
@@ -20,15 +22,19 @@ import {
 } from './scene-resources';
 
 export interface PatientModelProps {
+  patientSex?: PatientSex;
+  isEconomyMode?: boolean;
   isExamMode: boolean;
   selectedRegion: BodyRegion | null;
   recordedRegions: ReadonlySet<BodyRegion>;
   activeLesions: LesionMarker[];
+  hotspots?: SceneHotspotConfig[];
   patientPose?: PatientPoseId;
   accessories?: ClinicalAccessoriesState;
   isOximeterActive?: boolean;
   onSelectRegion: (region: BodyRegion) => void;
   hoverLabelRef?: { current: HTMLSpanElement | null };
+  speechBubbleRef?: { current: HTMLDivElement | null };
 }
 
 interface ModelManifest {
@@ -51,27 +57,40 @@ function setGroupSkinMaterial(
 }
 
 const ELEVATED_TORSO_ANGLE = 0.54;
+const TEMP_SPEECH_POS = new THREE.Vector3();
 
 export function PatientModel({
+  patientSex = 'MASCULINO',
+  isEconomyMode = false,
   isExamMode,
   selectedRegion,
   recordedRegions,
   activeLesions,
+  hotspots,
   patientPose = 'supine',
   accessories = { oxygenMask: false, ivAccess: false },
   isOximeterActive = false,
   onSelectRegion,
   hoverLabelRef,
+  speechBubbleRef,
 }: PatientModelProps) {
-  const { gl, invalidate } = useThree();
+  const { gl, camera, scene, size, invalidate } = useThree();
   const geometries = getSharedSceneGeometries();
   const materials = getSharedSceneMaterials();
   const hoveredGroupRef = useRef<THREE.Object3D | null>(null);
+  const speechAnchorRef = useRef<THREE.Group | null>(null);
+  const lastSpeechCoordsRef = useRef<{ x: number; y: number; visible: boolean }>({
+    x: -9999,
+    y: -9999,
+    visible: false,
+  });
   const [loadedGltfScene, setLoadedGltfScene] = useState<THREE.Group | null>(
     null,
   );
 
-  // Carrega /models/patient.glb somente quando declarado no manifest (evita 404 ruidoso no console)
+  const isFemale = patientSex === 'FEMININO';
+
+  // Carrega /models/patient.glb somente quando declarado no manifest (evita 404 ruidoso)
   useEffect(() => {
     let cancelled = false;
     let activeRoot: THREE.Object3D | null = null;
@@ -121,7 +140,7 @@ export function PatientModel({
 
   useEffect(() => {
     invalidate();
-  }, [accessories, invalidate, isOximeterActive, patientPose]);
+  }, [accessories, invalidate, isOximeterActive, patientPose, patientSex]);
 
   useEffect(() => {
     return () => {
@@ -130,6 +149,39 @@ export function PatientModel({
       }
     };
   }, []);
+
+  // Projeta a posição 3D acima da cabeça para posicionar o balão de fala sem criar outra raiz React
+  useFrame(() => {
+    const anchor = speechAnchorRef.current;
+    const bubbleEl = speechBubbleRef?.current;
+    if (!anchor || !bubbleEl) {
+      return;
+    }
+
+    scene.updateMatrixWorld();
+    TEMP_SPEECH_POS.setFromMatrixPosition(anchor.matrixWorld);
+    TEMP_SPEECH_POS.project(camera);
+
+    const visible = TEMP_SPEECH_POS.z >= -1 && TEMP_SPEECH_POS.z <= 1;
+    const x = (TEMP_SPEECH_POS.x * 0.5 + 0.5) * size.width;
+    const y = (-TEMP_SPEECH_POS.y * 0.5 + 0.5) * size.height;
+
+    const prev = lastSpeechCoordsRef.current;
+    if (
+      prev.visible === visible &&
+      Math.abs(prev.x - x) < 0.5 &&
+      Math.abs(prev.y - y) < 0.5
+    ) {
+      return;
+    }
+
+    lastSpeechCoordsRef.current = { x, y, visible };
+    bubbleEl.style.opacity = visible ? '1' : '0';
+    bubbleEl.style.pointerEvents = visible ? 'auto' : 'none';
+    if (visible) {
+      bubbleEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    }
+  });
 
   const rightArmLesions = useMemo(
     () =>
@@ -272,16 +324,26 @@ export function PatientModel({
 
   const upperBodyPitch =
     patientPose === 'elevated' ? ELEVATED_TORSO_ANGLE : 0;
+  const shoulderX = isFemale ? 0.172 : 0.2;
+  const armX = isFemale ? 0.22 : 0.25;
+  const handX = isFemale ? 0.24 : 0.268;
+  const hairMaterial = isFemale ? materials.hairFemale : materials.hairMale;
 
   return (
-    <group name="humanoid_patient">
-      {/* Tronco articulado a partir do quadril (z = -0.10) para suportar cabeceira elevada */}
+    <group
+      name="humanoid_patient"
+      userData={{ patientSex }}
+    >
+      {/* Tronco articulado a partir do quadril (z = -0.10) */}
       <group
         name="patient_upper_body_pivot"
         position={[0, 0.91, -0.1]}
         rotation={[upperBodyPitch, 0, 0]}
       >
-        {/* Cabeça anatômica com nariz e cabelo discretos */}
+        {/* Âncora para balão de fala 3D */}
+        <group ref={speechAnchorRef} position={[0, 0.34, -0.62]} />
+
+        {/* Cabeça anatômica com traços faciais e cabelo ajustado (sem clipping no rosto) */}
         <group {...bindRegionHandlers('head')} position={[0, 0.145, -0.62]}>
           <mesh
             geometry={geometries.head}
@@ -289,41 +351,131 @@ export function PatientModel({
             castShadow
             receiveShadow
           />
+          {/* Mandíbula / queixo */}
           <mesh
-            geometry={geometries.headHairCap}
-            material={materials.hairDark}
-            userData={{ preserveMaterial: true }}
-            position={[0, 0.015, -0.018]}
-            rotation={[-0.35, 0, 0]}
+            geometry={isFemale ? geometries.jawFemale : geometries.jawMale}
+            material={resolveRestMaterial('head')}
+            position={[0, 0.025, 0.052]}
             castShadow
           />
+          {/* Nariz */}
           <mesh
             geometry={geometries.headNose}
             material={resolveRestMaterial('head')}
-            position={[0, 0.105, -0.005]}
+            position={[0, 0.098, 0.012]}
             rotation={[Math.PI / 2.2, 0, 0]}
           />
+          {/* Orelhas */}
+          {([-0.088, 0.088] as const).map((ex) => (
+            <mesh
+              key={ex}
+              geometry={geometries.ear}
+              material={resolveRestMaterial('head')}
+              position={[ex, 0.005, -0.005]}
+              scale={[0.55, 1, 1.3]}
+            />
+          ))}
 
-          {/* Acessório alternável: Máscara de Oxigênio */}
-          {accessories.oxygenMask ? (
-            <group position={[0, 0.105, 0.035]}>
+          {/* Traços faciais detalhados (simplificados no modo Econômica) */}
+          {!isEconomyMode ? (
+            <group name="facial_details">
+              {([-0.032, 0.032] as const).map((eyeX) => (
+                <group key={eyeX}>
+                  <mesh
+                    geometry={geometries.eyeWhite}
+                    material={materials.eyeWhite}
+                    userData={{ preserveMaterial: true }}
+                    position={[eyeX, 0.088, -0.026]}
+                  />
+                  <mesh
+                    geometry={geometries.eyeIris}
+                    material={materials.eyeIris}
+                    userData={{ preserveMaterial: true }}
+                    position={[eyeX, 0.095, -0.026]}
+                  />
+                  <mesh
+                    geometry={geometries.brow}
+                    material={hairMaterial}
+                    userData={{ preserveMaterial: true }}
+                    position={[eyeX, 0.094, -0.044]}
+                    rotation={[0, 0, Math.PI / 2]}
+                  />
+                </group>
+              ))}
               <mesh
-                geometry={geometries.oxygenMaskCone}
-                material={materials.oxygenMaskTint}
+                geometry={geometries.mouth}
+                material={materials.lipTint}
                 userData={{ preserveMaterial: true }}
-                rotation={[0.15, 0, 0]}
-              />
-              <mesh
-                geometry={geometries.oxygenTube}
-                material={materials.oxygenBlue}
-                userData={{ preserveMaterial: true }}
-                position={[-0.18, -0.05, 0.1]}
-                rotation={[0.2, 0, Math.PI / 2.2]}
+                position={[0, 0.086, 0.048]}
+                rotation={[0, 0, Math.PI / 2]}
               />
             </group>
           ) : null}
 
-          {isExamMode ? (
+          {/* Cabelo envolvido corretamente no topo (-Z) e nuca (-Y), sem invadir testa ou rosto */}
+          <group name={isFemale ? 'hair_female' : 'hair_male'}>
+            <mesh
+              geometry={
+                isFemale ? geometries.hairFemaleCrown : geometries.hairMaleCrown
+              }
+              material={hairMaterial}
+              userData={{ preserveMaterial: true }}
+              position={[0, -0.012, -0.018]}
+              rotation={[-Math.PI * 0.68, 0, 0]}
+              castShadow
+            />
+            <mesh
+              geometry={
+                isFemale ? geometries.hairFemaleBack : geometries.hairMaleBack
+              }
+              material={hairMaterial}
+              userData={{ preserveMaterial: true }}
+              position={[0, -0.03, -0.016]}
+              castShadow
+            />
+            {isFemale ? (
+              <mesh
+                geometry={geometries.hairFemaleBun}
+                material={hairMaterial}
+                userData={{ preserveMaterial: true }}
+                position={[0, -0.015, -0.115]}
+                castShadow
+              />
+            ) : null}
+          </group>
+
+          {/* Máscara de Oxigênio anatômica (MeshPhysicalMaterial + clipe nasal + elástico + TubeGeometry) */}
+          {accessories.oxygenMask ? (
+            <group name="oxygen_mask_assembly" position={[0, 0.115, 0.024]}>
+              <mesh
+                geometry={geometries.oxygenMaskShell}
+                material={materials.oxygenMaskPhysical}
+                userData={{ preserveMaterial: true }}
+                rotation={[Math.PI, 0, 0]}
+              />
+              <mesh
+                geometry={geometries.oxygenMaskClip}
+                material={materials.chromeMetal}
+                userData={{ preserveMaterial: true }}
+                position={[0, 0.008, -0.016]}
+                rotation={[0, Math.PI / 2, 0]}
+              />
+              <mesh
+                geometry={geometries.oxygenElasticStrap}
+                material={materials.stretcherPillow}
+                userData={{ preserveMaterial: true }}
+                position={[0, -0.11, -0.02]}
+                rotation={[Math.PI / 2, 0, 0]}
+              />
+              <mesh
+                geometry={geometries.oxygenMaskTube}
+                material={materials.oxygenBlue}
+                userData={{ preserveMaterial: true }}
+              />
+            </group>
+          ) : null}
+
+          {isExamMode && !hotspots?.length ? (
             <SceneHotspot
               position={[0, 0.17, 0]}
               label="Examinar Cabeça / Pupilas"
@@ -345,28 +497,60 @@ export function PatientModel({
           />
         </group>
 
-        {/* Tórax anatômico esculpido + ombros */}
+        {/* Tórax anatômico esculpido (variante M/F) + clavículas + roupa clínica */}
         <group {...bindRegionHandlers('chest')} position={[0, 0.105, -0.25]}>
           <mesh
-            geometry={geometries.chest}
+            geometry={isFemale ? geometries.chestFemale : geometries.chestMale}
             material={resolveRestMaterial('chest')}
             castShadow
             receiveShadow
           />
+          {isFemale ? (
+            <>
+              <mesh
+                geometry={geometries.bustPart}
+                material={materials.gownCloth}
+                userData={{ preserveMaterial: true }}
+                position={[-0.068, 0.056, -0.032]}
+                scale={[0.92, 0.65, 0.95]}
+              />
+              <mesh
+                geometry={geometries.bustPart}
+                material={materials.gownCloth}
+                userData={{ preserveMaterial: true }}
+                position={[0.068, 0.056, -0.032]}
+                scale={[0.92, 0.65, 0.95]}
+              />
+            </>
+          ) : null}
+          {/* Roupa clínica hospitalar sobre tronco */}
           <mesh
-            geometry={geometries.shoulder}
-            material={resolveRestMaterial('chest')}
-            position={[0.195, -0.015, -0.085]}
-            castShadow
+            geometry={geometries.gownOverlay}
+            material={materials.gownCloth}
+            userData={{ preserveMaterial: true }}
+            position={[0, 0.006, 0.02]}
+            scale={isFemale ? [0.94, 0.96, 1.02] : [1.02, 0.98, 1.02]}
+            receiveShadow
           />
-          <mesh
-            geometry={geometries.shoulder}
-            material={resolveRestMaterial('chest')}
-            position={[-0.195, -0.015, -0.085]}
-            castShadow
-          />
+          {/* Clavículas e ombros */}
+          {([-1, 1] as const).map((side) => (
+            <group key={side}>
+              <mesh
+                geometry={geometries.clavicle}
+                material={resolveRestMaterial('chest')}
+                position={[side * 0.095, 0.048, -0.115]}
+                rotation={[0, 0, Math.PI / 2 - side * 0.16]}
+              />
+              <mesh
+                geometry={geometries.shoulder}
+                material={resolveRestMaterial('chest')}
+                position={[side * shoulderX, -0.015, -0.09]}
+                castShadow
+              />
+            </group>
+          ))}
 
-          {isExamMode ? (
+          {isExamMode && !hotspots?.length ? (
             <SceneHotspot
               position={[0.04, 0.13, -0.02]}
               label="Ausculta e inspeção do Tórax"
@@ -377,10 +561,12 @@ export function PatientModel({
           ) : null}
         </group>
 
-        {/* Abdome esculpido */}
+        {/* Abdome esculpido (variante M/F) */}
         <group {...bindRegionHandlers('abdomen')} position={[0, 0.1, 0.02]}>
           <mesh
-            geometry={geometries.abdomen}
+            geometry={
+              isFemale ? geometries.abdomenFemale : geometries.abdomenMale
+            }
             material={resolveRestMaterial('abdomen')}
             castShadow
             receiveShadow
@@ -399,10 +585,10 @@ export function PatientModel({
           />
         </group>
 
-        {/* Braço esquerdo (+X) */}
+        {/* Braço esquerdo (+X) com cotovelo e punho */}
         <group
           {...bindRegionHandlers('left_arm')}
-          position={[0.245, 0.06, -0.12]}
+          position={[armX, 0.06, -0.12]}
         >
           <mesh
             geometry={geometries.armUpper}
@@ -413,6 +599,11 @@ export function PatientModel({
             receiveShadow
           />
           <mesh
+            geometry={geometries.jointSphere}
+            material={resolveRestMaterial('left_arm')}
+            position={[0.0, 0.002, 0.0]}
+          />
+          <mesh
             geometry={geometries.armForearm}
             material={resolveRestMaterial('left_arm')}
             rotation={[Math.PI / 2, 0, 0.05]}
@@ -421,7 +612,7 @@ export function PatientModel({
             receiveShadow
           />
 
-          {/* Acessório: Acesso Venoso Periférico em antebraço esquerdo */}
+          {/* Acessório: Acesso Venoso Periférico */}
           {accessories.ivAccess ? (
             <group position={[0.01, 0.036, 0.19]}>
               <mesh
@@ -440,10 +631,10 @@ export function PatientModel({
           ) : null}
         </group>
 
-        {/* Braço direito (-X) com lesão dermatológica + hotspot (+) */}
+        {/* Braço direito (-X) com lesão + cotovelo */}
         <group
           {...bindRegionHandlers('right_arm')}
-          position={[-0.245, 0.06, -0.12]}
+          position={[-armX, 0.06, -0.12]}
         >
           <mesh
             geometry={geometries.armUpper}
@@ -452,6 +643,11 @@ export function PatientModel({
             position={[0.01, 0.01, -0.14]}
             castShadow
             receiveShadow
+          />
+          <mesh
+            geometry={geometries.jointSphere}
+            material={resolveRestMaterial('right_arm')}
+            position={[0.0, 0.002, 0.0]}
           />
           <mesh
             geometry={geometries.armForearm}
@@ -483,7 +679,7 @@ export function PatientModel({
                 position={[0, 0.004, 0]}
                 userData={{ isLesionMarker: true, preserveMaterial: true }}
               />
-              {isExamMode ? (
+              {isExamMode && !hotspots?.length ? (
                 <SceneHotspot
                   position={[0, 0.075, 0]}
                   label="Inspecionar lesão em antebraço direito"
@@ -496,10 +692,10 @@ export function PatientModel({
           ))}
         </group>
 
-        {/* Mão esquerda */}
+        {/* Mão esquerda com dedos */}
         <group
           {...bindRegionHandlers('left_hand')}
-          position={[0.265, 0.052, 0.19]}
+          position={[handX, 0.052, 0.19]}
         >
           <mesh
             geometry={geometries.handPalm}
@@ -507,21 +703,31 @@ export function PatientModel({
             castShadow
             receiveShadow
           />
-          {/* Oxímetro digital acoplado no dedo quando em uso */}
+          {!isEconomyMode
+            ? [-0.02, -0.007, 0.007, 0.02].map((fx) => (
+                <mesh
+                  key={fx}
+                  geometry={geometries.finger}
+                  material={resolveRestMaterial('left_hand')}
+                  position={[fx, -0.002, 0.052]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                />
+              ))
+            : null}
           {isOximeterActive ? (
             <mesh
               geometry={geometries.oximeterClip}
               material={materials.oxygenBlue}
               userData={{ preserveMaterial: true }}
-              position={[0.01, 0.01, 0.048]}
+              position={[0.01, 0.01, 0.058]}
             />
           ) : null}
         </group>
 
-        {/* Mão direita */}
+        {/* Mão direita com dedos */}
         <group
           {...bindRegionHandlers('right_hand')}
-          position={[-0.265, 0.052, 0.19]}
+          position={[-handX, 0.052, 0.19]}
         >
           <mesh
             geometry={geometries.handPalm}
@@ -529,19 +735,30 @@ export function PatientModel({
             castShadow
             receiveShadow
           />
+          {!isEconomyMode
+            ? [-0.02, -0.007, 0.007, 0.02].map((fx) => (
+                <mesh
+                  key={fx}
+                  geometry={geometries.finger}
+                  material={resolveRestMaterial('right_hand')}
+                  position={[fx, -0.002, 0.052]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                />
+              ))
+            : null}
         </group>
       </group>
 
-      {/* Região Pélvica / Bermudinha clínica */}
+      {/* Região Pélvica / Bermudinha clínica (variante M/F) */}
       <mesh
-        geometry={geometries.pelvis}
+        geometry={isFemale ? geometries.pelvisFemale : geometries.pelvisMale}
         material={materials.patientShorts}
         position={[0, 0.995, 0.09]}
         castShadow
         receiveShadow
       />
 
-      {/* Perna esquerda */}
+      {/* Perna esquerda com joelho */}
       <group {...bindRegionHandlers('left_leg')} position={[0.105, 0.99, 0.48]}>
         <mesh
           geometry={geometries.thigh}
@@ -550,6 +767,12 @@ export function PatientModel({
           position={[0, 0.01, -0.2]}
           castShadow
           receiveShadow
+        />
+        <mesh
+          geometry={geometries.jointSphere}
+          material={resolveRestMaterial('left_leg')}
+          position={[0, 0.005, 0.01]}
+          scale={[1.2, 1, 1.2]}
         />
         <mesh
           geometry={geometries.shin}
@@ -561,7 +784,7 @@ export function PatientModel({
         />
       </group>
 
-      {/* Perna direita */}
+      {/* Perna direita com joelho */}
       <group
         {...bindRegionHandlers('right_leg')}
         position={[-0.105, 0.99, 0.48]}
@@ -573,6 +796,12 @@ export function PatientModel({
           position={[0, 0.01, -0.2]}
           castShadow
           receiveShadow
+        />
+        <mesh
+          geometry={geometries.jointSphere}
+          material={resolveRestMaterial('right_leg')}
+          position={[0, 0.005, 0.01]}
+          scale={[1.2, 1, 1.2]}
         />
         <mesh
           geometry={geometries.shin}
@@ -612,7 +841,41 @@ export function PatientModel({
         />
       </group>
 
-      {/* Suporte de soro lateral quando Acesso Venoso estiver ativo */}
+      {/* Hotspots dinâmicos do cenário */}
+      {isExamMode && hotspots && hotspots.length > 0
+        ? hotspots.map((spot) => {
+            const isLowerBody =
+              spot.region === 'LEFT_LEG' ||
+              spot.region === 'RIGHT_LEG' ||
+              spot.region === 'LEFT_FOOT' ||
+              spot.region === 'RIGHT_FOOT';
+            const adjustedPos: [number, number, number] =
+              patientPose === 'elevated' && !isLowerBody
+                ? [
+                    spot.position3D[0],
+                    spot.position3D[1] + 0.12,
+                    spot.position3D[2] + 0.08,
+                  ]
+                : spot.position3D;
+
+            return (
+              <SceneHotspot
+                key={`${spot.region}-${spot.label}`}
+                position={adjustedPos}
+                label={`${spot.label}: ${spot.description}`}
+                ariaLabel={`Hotspot ${spot.label}`}
+                variant={
+                  spot.region === 'RIGHT_ARM' || spot.region === 'RIGHT_FOREARM'
+                    ? 'lesion'
+                    : 'exam'
+                }
+                onClick={() => onSelectRegion(spot.region)}
+              />
+            );
+          })
+        : null}
+
+      {/* Suporte de soro + Bomba de Infusão interativa quando Acesso Venoso ativo */}
       {accessories.ivAccess ? (
         <group position={[0.58, 0, -0.1]}>
           <mesh

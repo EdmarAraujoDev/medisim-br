@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="TC de crânio fictícia">
+  <rect width="400" height="400" fill="#020617"/>
+  <ellipse cx="200" cy="200" rx="150" ry="170" fill="#1e293b" stroke="#e2e8f0" stroke-width="10"/>
+  <ellipse cx="200" cy="200" rx="128" ry="148" fill="#475569"/>
+  <path d="M200 70 C150 110 150 160 185 200 C150 240 150 290 200 330 C250 290 250 240 215 200 C250 160 250 110 200 70Z" fill="#64748b" opacity="0.55"/>
+  <ellipse cx="160" cy="185" rx="26" ry="18" fill="#1e293b" opacity="0.8"/>
+  <ellipse cx="240" cy="185" rx="26" ry="18" fill="#1e293b" opacity="0.8"/>
+  <ellipse cx="270" cy="230" rx="30" ry="40" fill="#334155" opacity="0.55"/>
+  <text x="14" y="26" fill="#94a3b8" font-family="Arial" font-size="13">TC CRÂNIO • FICTÍCIO</text>
+  <text x="14" y="388" fill="#94a3b8" font-family="Arial" font-size="12">Uso educacional — sem valor diagnóstico</text>
+</svg>

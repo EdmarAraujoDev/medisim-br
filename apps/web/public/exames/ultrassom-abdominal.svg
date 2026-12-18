@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Ultrassom abdominal fictício">
+  <rect width="400" height="300" fill="#020617"/>
+  <path d="M200 20 L40 280 L360 280 Z" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <ellipse cx="170" cy="170" rx="70" ry="42" fill="#475569" opacity="0.8"/>
+  <ellipse cx="250" cy="200" rx="46" ry="22" fill="#94a3b8" opacity="0.85"/>
+  <ellipse cx="250" cy="200" rx="18" ry="8" fill="#0f172a"/>
+  <ellipse cx="130" cy="230" rx="38" ry="16" fill="#64748b" opacity="0.6"/>
+  <text x="12" y="22" fill="#94a3b8" font-family="Arial" font-size="12">US ABDOMINAL • FICTÍCIO</text>
+  <text x="12" y="290" fill="#94a3b8" font-family="Arial" font-size="11">Uso educacional — sem valor diagnóstico</text>
+</svg>

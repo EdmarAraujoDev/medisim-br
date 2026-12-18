@@ -1,5 +1,6 @@
 import type {
   BodyRegion,
+  CriticalEarlyActionsRule,
   DischargeDecision,
   EvaluationCriteria,
   EvaluationScoreItem,
@@ -34,12 +35,15 @@ export const DEFAULT_EVALUATION_CRITERIA: EvaluationCriteria = {
 
 export interface EvaluationSessionInput {
   findings: Array<{ bodyRegion: BodyRegion; location: string }>;
+  /** Eventos em ordem cronológica (mais antigo primeiro). */
   events: Array<{ type: SessionEventType; payload: Record<string, unknown> | null }>;
   requestedExaminations: Array<{ code: string; name: string }>;
   primaryDiagnosis: string | null;
   differentialDiagnoses: string[];
   justification: string | null;
   dischargeDecision: DischargeDecision | null;
+  isDeceased?: boolean;
+  causeOfDeath?: string | null;
 }
 
 export interface ComputedEvaluationResult {
@@ -51,6 +55,9 @@ export interface ComputedEvaluationResult {
   omissions: string[];
   unnecessaryExams: string[];
   learningPoints: string[];
+  isDeceased?: boolean;
+  causeOfDeath?: string | null;
+  recommendedRescueAction?: string | null;
 }
 
 function normalizeText(value: string): string {
@@ -69,6 +76,39 @@ function extractPayloadCode(
   }
   const code = payload.code;
   return typeof code === 'string' ? code.trim().toUpperCase() : null;
+}
+
+const STUDENT_ACTION_EVENT_TYPES: ReadonlySet<SessionEventType> = new Set<SessionEventType>([
+  'PATIENT_QUESTION_ASKED',
+  'REGION_EXAMINED',
+  'FINDING_RECORDED',
+  'EXAMINATION_REQUESTED',
+  'MEDICATION_ADMINISTERED',
+  'INTERVENTION_PERFORMED',
+  'EQUIPMENT_USED',
+]);
+
+function wasCriticalActionMet(
+  events: EvaluationSessionInput['events'],
+  rule: CriticalEarlyActionsRule,
+): boolean {
+  const earlyActions = events
+    .filter((event) => STUDENT_ACTION_EVENT_TYPES.has(event.type))
+    .slice(0, rule.withinEvents);
+
+  return earlyActions.some((event) => {
+    const code = extractPayloadCode(event.payload);
+    if (!code) {
+      return false;
+    }
+    if (event.type === 'EQUIPMENT_USED' && event.payload?.nextStatus !== 'in_use') {
+      return false;
+    }
+    return rule.anyOf.some(
+      (action) =>
+        action.type === event.type && action.code.toUpperCase() === code,
+    );
+  });
 }
 
 export function evaluateClinicalSession(
@@ -123,18 +163,16 @@ export function evaluateClinicalSession(
     findingPoints = 25;
     findingStatus = 'full';
     strengths.push(
-      'Lesão cutânea identificada e documentada na Ficha de Observação da região acometida.',
+      'Achado relevante identificado e documentado na Ficha de Observação da região acometida.',
     );
   } else if (input.findings.length > 0) {
     findingPoints = 10;
     findingStatus = 'partial';
     omissions.push(
-      'Achados registrados, porém sem documentação específica da lesão no membro superior direito.',
+      'Achados registrados, porém sem documentação da região-chave deste caso clínico.',
     );
   } else {
-    omissions.push(
-      'Ausência de registro de achados dermatológicos no exame físico 3D.',
-    );
+    omissions.push('Ausência de registro de achados no exame físico 3D.');
   }
 
   breakdown.push({
@@ -175,7 +213,7 @@ export function evaluateClinicalSession(
     carePoints = 20;
     careStatus = 'full';
     strengths.push(
-      'Conduta terapêutica e procedimento seguros aplicados respeitando alergias do paciente.',
+      'Conduta terapêutica e procedimentos seguros aplicados respeitando alergias e restrições do caso.',
     );
   } else if (hasRecommendedMed || hasRecommendedIntervention) {
     carePoints = 12;
@@ -222,13 +260,13 @@ export function evaluateClinicalSession(
       diagnosisPoints = 20;
       diagnosisStatus = 'full';
       strengths.push(
-        `Hipótese diagnóstica coerente com o quadro dermatológico ("${input.primaryDiagnosis}").`,
+        `Hipótese diagnóstica coerente com o quadro clínico ("${input.primaryDiagnosis}").`,
       );
     } else {
       diagnosisPoints = 10;
       diagnosisStatus = 'partial';
       omissions.push(
-        'Hipótese diagnóstica registrada com baixa correlação dermatológica ou justificativa curta.',
+        'Hipótese diagnóstica registrada com baixa correlação com o quadro esperado ou justificativa curta.',
       );
     }
   } else {
@@ -257,7 +295,7 @@ export function evaluateClinicalSession(
       )
     ) {
       unnecessaryExams.push(
-        `${exam.name} (${exam.code}) — não indicado para lesão cutânea localizada sem sinais sistêmicos.`,
+        `${exam.name} (${exam.code}) — não indicado para este caso clínico.`,
       );
     }
   }
@@ -279,7 +317,7 @@ export function evaluateClinicalSession(
       closureStatus = closurePoints > 0 ? 'partial' : 'missed';
       if (!isExpectedDecision) {
         omissions.push(
-          `Decisão de encerramento (${input.dischargeDecision}) pouco compatível com caso ambulatorial estável.`,
+          `Decisão de encerramento (${input.dischargeDecision}) pouco compatível com a gravidade deste caso.`,
         );
       }
     }
@@ -299,7 +337,81 @@ export function evaluateClinicalSession(
   });
 
   const maxScore = breakdown.reduce((acc, item) => acc + item.maxPoints, 0);
-  const totalScore = breakdown.reduce((acc, item) => acc + item.pointsEarned, 0);
+
+  // Exames essenciais ausentes (feedback educativo, sem penalidade numérica)
+  const requestedCodes = new Set(
+    input.requestedExaminations.map((exam) => exam.code.toUpperCase()),
+  );
+  for (const essentialCode of criteria.essentialExamCodes ?? []) {
+    if (!requestedCodes.has(essentialCode.toUpperCase())) {
+      omissions.push(`Exame essencial não solicitado: ${essentialCode}.`);
+    }
+  }
+
+  // Penalidade por ação crítica precoce não realizada
+  if (criteria.criticalEarlyActions) {
+    if (wasCriticalActionMet(input.events, criteria.criticalEarlyActions)) {
+      strengths.push(
+        'Ações críticas iniciais realizadas dentro da janela esperada de atendimento.',
+      );
+    } else {
+      omissions.push(criteria.criticalEarlyActions.message);
+      breakdown.push({
+        category: 'Penalidade',
+        label: 'Ação crítica precoce não realizada',
+        pointsEarned: -criteria.criticalEarlyActions.penaltyPoints,
+        maxPoints: 0,
+        status: 'missed',
+        details: criteria.criticalEarlyActions.message,
+      });
+    }
+  }
+
+  // Penalidade por óbito simulado
+  const deceasedEvent = input.events.find(
+    (event) => event.type === 'PATIENT_DECEASED',
+  );
+  const eventCause =
+    deceasedEvent?.payload &&
+    typeof deceasedEvent.payload.causeOfDeath === 'string'
+      ? deceasedEvent.payload.causeOfDeath
+      : null;
+  const resolvedCauseOfDeath = input.causeOfDeath ?? eventCause;
+  const isDeceased = Boolean(input.isDeceased || deceasedEvent);
+  let recommendedRescueAction: string | null = null;
+
+  if (isDeceased) {
+    const finalCause =
+      resolvedCauseOfDeath ??
+      'Parada cardiorrespiratória não revertida durante o atendimento';
+    omissions.unshift(`Óbito simulado: ${finalCause}.`);
+
+    const normalizedCause = normalizeText(finalCause);
+    if (normalizedCause.includes('anafilat') || normalizedCause.includes('alerg')) {
+      recommendedRescueAction =
+        'Conferir alergias no prontuário antes de prescrever. Em anafilaxia/PCR, suspender exposição, administrar adrenalina e oxigenoterapia na janela de resgate.';
+    } else if (normalizedCause.includes('desfibrilador')) {
+      recommendedRescueAction =
+        'Nunca disparar o desfibrilador em ritmo sinusal/estável. Em caso de PCR iatrogênica, iniciar RCP e suporte imediato.';
+    } else {
+      recommendedRescueAction =
+        'Intervir precocemente diante de sinais de alerta (SpO₂ < 92%, hipotensão ou taquicardia sustentada) e acionar RCP/desfibrilação imediata na janela de resgate se houver PCR.';
+    }
+
+    breakdown.push({
+      category: 'Segurança Clínica',
+      label: 'Desfecho crítico — Óbito simulado',
+      pointsEarned: -40,
+      maxPoints: 0,
+      status: 'missed',
+      details: `${finalCause}. Conduta esperada: ${recommendedRescueAction}`,
+    });
+  }
+
+  const totalScore = Math.max(
+    0,
+    breakdown.reduce((acc, item) => acc + item.pointsEarned, 0),
+  );
   const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
 
   return {
@@ -311,5 +423,8 @@ export function evaluateClinicalSession(
     omissions,
     unnecessaryExams,
     learningPoints: criteria.learningPoints,
+    isDeceased,
+    causeOfDeath: resolvedCauseOfDeath,
+    recommendedRescueAction,
   };
 }

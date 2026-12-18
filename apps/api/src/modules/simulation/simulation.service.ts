@@ -63,6 +63,14 @@ export class SimulationService {
       throw new NotFoundException('Sessão clínica não encontrada.');
     }
 
+    if (session.status === 'ENDED_DECEASED') {
+      throw new BadRequestException({
+        message:
+          'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+        code: 'SESSION_DECEASED',
+      });
+    }
+
     const currentState: PatientState = patientStateSchema.parse(
       session.currentState,
     );
@@ -109,10 +117,18 @@ export class SimulationService {
       throw error;
     }
 
+    const isDeceased = nextState.statusStage === 'deceased';
+
     await tx.session.update({
       where: { id: params.sessionId },
       data: {
         currentState: nextState as unknown as Prisma.InputJsonValue,
+        ...(isDeceased
+          ? {
+              status: 'ENDED_DECEASED',
+              endedAt: new Date(),
+            }
+          : {}),
       },
     });
 
@@ -125,9 +141,27 @@ export class SimulationService {
           simulationEvent: params.event,
           vitalSigns: nextState.vitalSigns,
           clinicalStatus: nextState.clinicalStatus ?? 'Estável',
+          statusStage: nextState.statusStage ?? 'stable',
         } as unknown as Prisma.InputJsonValue,
       },
     });
+
+    if (isDeceased) {
+      const causeOfDeath =
+        nextState.causeOfDeath ??
+        'Parada cardiorrespiratória não revertida durante o atendimento';
+      await tx.sessionEvent.create({
+        data: {
+          sessionId: params.sessionId,
+          type: 'PATIENT_DECEASED',
+          description: `Óbito simulado declarado: ${causeOfDeath}.`,
+          payload: {
+            causeOfDeath,
+            vitalSigns: nextState.vitalSigns,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+    }
 
     return {
       currentState: nextState,

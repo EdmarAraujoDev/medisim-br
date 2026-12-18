@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   BODY_REGION_LABELS,
@@ -26,7 +31,10 @@ export class SessionsService {
     private readonly simulationService: SimulationService,
   ) {}
 
-  async create(input: CreateSessionInput): Promise<SessionDetail> {
+  async create(
+    input: CreateSessionInput,
+    userId?: string,
+  ): Promise<SessionDetail> {
     const scenario = await this.prisma.scenario.findUnique({
       where: { id: input.scenarioId },
     });
@@ -38,6 +46,7 @@ export class SessionsService {
     const sessionDetail = await this.prisma.$transaction(async (tx) => {
       const createdSession = await tx.session.create({
         data: {
+          userId: userId ?? null,
           patientId: scenario.patientId,
           scenarioId: scenario.id,
           status: 'ACTIVE',
@@ -86,6 +95,14 @@ export class SessionsService {
       throw new NotFoundException('Sessão clínica não encontrada.');
     }
 
+    if (session.status === 'ENDED_DECEASED') {
+      throw new BadRequestException({
+        message:
+          'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+        code: 'SESSION_DECEASED',
+      });
+    }
+
     return mapSessionDetail(session);
   }
 
@@ -100,6 +117,14 @@ export class SessionsService {
 
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
+    }
+
+    if (session.status === 'ENDED_DECEASED') {
+      throw new BadRequestException({
+        message:
+          'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+        code: 'SESSION_DECEASED',
+      });
     }
 
     const parsedState: PatientState = patientStateSchema.parse(

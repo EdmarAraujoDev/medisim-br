@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
@@ -30,6 +31,28 @@ type ExaminationResultWithDefinition = PrismaExaminationResult & {
 };
 
 const labRowsArraySchema = z.array(labResultRowSchema);
+
+function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function findMatchingAllergy(
+  patientAllergies: string[],
+  keywords: string[],
+): string | null {
+  for (const allergy of patientAllergies) {
+    const normalizedAllergy = normalizeText(allergy);
+    for (const keyword of keywords) {
+      if (normalizedAllergy.includes(normalizeText(keyword))) {
+        return allergy;
+      }
+    }
+  }
+  return null;
+}
 
 function mapExaminationResult(
   record: ExaminationResultWithDefinition,
@@ -69,7 +92,9 @@ export class ExaminationsService {
   async getCatalog(sessionId: string): Promise<ExaminationCatalogItem[]> {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
-      select: { id: true, scenarioId: true },
+      include: {
+        patient: { include: { record: true } },
+      },
     });
 
     if (!session) {
@@ -86,6 +111,7 @@ export class ExaminationsService {
           category: true,
           description: true,
           processingDelayMs: true,
+          allergenKeywords: true,
         },
         orderBy: { createdAt: 'asc' },
       }),
@@ -95,6 +121,7 @@ export class ExaminationsService {
       }),
     ]);
 
+    const allergies = session.patient?.record?.allergies ?? [];
     const requestedIds = new Set(requested.map((item) => item.examinationId));
 
     return examinations.map((exam) => ({
@@ -105,6 +132,10 @@ export class ExaminationsService {
       description: exam.description,
       processingDelayMs: exam.processingDelayMs,
       alreadyRequested: requestedIds.has(exam.id),
+      matchedAllergy: findMatchingAllergy(
+        allergies,
+        exam.allergenKeywords ?? [],
+      ),
     }));
   }
 
@@ -114,11 +145,22 @@ export class ExaminationsService {
   ): Promise<ExaminationResultDto> {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
-      include: { scenario: { select: { scenarioRules: true } } },
+      include: {
+        patient: { include: { record: true } },
+        scenario: { select: { scenarioRules: true } },
+      },
     });
 
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
+    }
+
+    if (session.status === 'ENDED_DECEASED') {
+      throw new BadRequestException({
+        message:
+          'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+        code: 'SESSION_DECEASED',
+      });
     }
 
     const normalizedCode = input.examinationCode.trim().toUpperCase();
@@ -134,6 +176,17 @@ export class ExaminationsService {
     if (!examination) {
       throw new NotFoundException(
         'Exame complementar não disponível para este cenário clínico.',
+      );
+    }
+
+    const allergies = session.patient?.record?.allergies ?? [];
+    const matchedAllergy = findMatchingAllergy(
+      allergies,
+      examination.allergenKeywords ?? [],
+    );
+    if (matchedAllergy) {
+      throw new BadRequestException(
+        `Exame bloqueado por alergia registrada no prontuário: ${matchedAllergy}.`,
       );
     }
 

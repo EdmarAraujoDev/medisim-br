@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Activity, HeartPulse, Wind } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Activity, HeartPulse, Volume2, VolumeX, Wind } from 'lucide-react';
 import type { SessionDetail } from '@medisim/shared-types';
 import { useSessionEquipments } from '../../services/use-session-equipments';
 import { useClinicalUiStore } from '../../stores/clinical-ui.store';
@@ -36,10 +36,12 @@ function EcgWaveformCanvas({
   heartRate,
   isActive,
   isPaused,
+  isFlatline,
 }: {
   heartRate: number;
   isActive: boolean;
   isPaused: boolean;
+  isFlatline?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -80,10 +82,14 @@ function EcgWaveformCanvas({
 
     const drawStaticTrace = (active: boolean) => {
       drawGrid();
-      ctx.strokeStyle = active ? '#22c55e' : '#475569';
+      ctx.strokeStyle = isFlatline
+        ? '#ef4444'
+        : active
+          ? '#22c55e'
+          : '#475569';
       ctx.lineWidth = 1.75;
       ctx.beginPath();
-      if (!active) {
+      if (!active || isFlatline) {
         ctx.moveTo(0, midY);
         ctx.lineTo(width, midY);
       } else {
@@ -101,7 +107,7 @@ function EcgWaveformCanvas({
       ctx.stroke();
     };
 
-    if (!isActive || isPaused) {
+    if (!isActive || isPaused || isFlatline) {
       drawStaticTrace(isActive);
       return;
     }
@@ -170,7 +176,7 @@ function EcgWaveformCanvas({
 
     rafId = window.requestAnimationFrame(renderFrame);
     return () => window.cancelAnimationFrame(rafId);
-  }, [heartRate, isActive, isPaused]);
+  }, [heartRate, isActive, isFlatline, isPaused]);
 
   return (
     <canvas
@@ -186,14 +192,102 @@ function EcgWaveformCanvas({
 export function MultiparametricHudCard({
   session,
 }: MultiparametricHudCardProps) {
+  const [isAlarmMuted, setIsAlarmMuted] = useState(false);
   const isSimulationPaused = useClinicalUiStore(
     (state) => state.isSimulationPaused,
   );
   const { isMonitorActive } = useSessionEquipments(session.id);
 
-  const { vitalSigns, clinicalStatus } = session.currentState;
-  const resolvedStatus = clinicalStatus ?? 'Estável';
-  const isAttention = resolvedStatus.toLowerCase().includes('aten');
+  const { vitalSigns, clinicalStatus, statusStage } = session.currentState;
+  const isDeceased =
+    statusStage === 'deceased' ||
+    session.status === 'ENDED_DECEASED' ||
+    vitalSigns.heartRate === 0;
+  const isCriticalOrArrest =
+    !isDeceased &&
+    (statusStage === 'critical' || statusStage === 'cardiac_arrest');
+  const resolvedStatus = isDeceased
+    ? 'Óbito Simulado'
+    : (clinicalStatus ?? 'Estável');
+
+  // Alerta sonoro opcional/mutável durante critical / cardiac_arrest
+  useEffect(() => {
+    if (!isCriticalOrArrest || isAlarmMuted || typeof window === 'undefined') {
+      return;
+    }
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) {
+      return;
+    }
+
+    let ctx: AudioContext | null = null;
+    try {
+      ctx = new AudioCtx();
+    } catch {
+      return;
+    }
+
+    const playBeep = () => {
+      if (!ctx || ctx.state === 'closed') {
+        return;
+      }
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = statusStage === 'cardiac_arrest' ? 880 : 720;
+        gain.gain.setValueAtTime(0.035, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.15);
+      } catch {
+        // Ignora bloqueio de autoplay
+      }
+    };
+
+    const intervalMs = statusStage === 'cardiac_arrest' ? 950 : 1600;
+    const timer = window.setInterval(playBeep, intervalMs);
+    return () => {
+      window.clearInterval(timer);
+      if (ctx && ctx.state !== 'closed') {
+        void ctx.close().catch(() => {});
+      }
+    };
+  }, [isAlarmMuted, isCriticalOrArrest, statusStage]);
+
+  const isSpO2Critical = !isDeceased && vitalSigns.oxygenSaturation < 92;
+  const isSpO2Low = !isDeceased && vitalSigns.oxygenSaturation < 95;
+  const isBpCritical =
+    !isDeceased &&
+    (vitalSigns.bloodPressureSystolic >= 160 ||
+      vitalSigns.bloodPressureDiastolic >= 95 ||
+      vitalSigns.bloodPressureSystolic < 85);
+  const isBpHigh =
+    !isDeceased &&
+    (vitalSigns.bloodPressureSystolic >= 140 ||
+      vitalSigns.bloodPressureDiastolic >= 90);
+  const isHrAlert =
+    !isDeceased && (vitalSigns.heartRate >= 100 || vitalSigns.heartRate < 50);
+  const isRrAlert =
+    !isDeceased &&
+    (vitalSigns.respiratoryRate >= 24 || vitalSigns.respiratoryRate < 10);
+  const isTempAlert = !isDeceased && vitalSigns.temperatureCelsius >= 37.8;
+
+  const isAttention =
+    !isDeceased &&
+    (statusStage === 'warning' ||
+      resolvedStatus.toLowerCase().includes('aten') ||
+      isSpO2Critical ||
+      isBpCritical ||
+      isHrAlert);
   const patientWeight = session.patient.weightKg ?? 78;
 
   return (
@@ -202,83 +296,205 @@ export function MultiparametricHudCard({
       className="pointer-events-auto flex w-[278px] flex-col gap-2.5"
     >
       {/* Card Principal de Sinais Vitais */}
-      <section className="rounded-2xl border border-slate-800/90 bg-slate-950/90 p-3.5 text-white shadow-2xl backdrop-blur-md">
+      <section
+        className={`rounded-2xl border bg-slate-950/90 p-3.5 text-white shadow-2xl backdrop-blur-md transition-colors ${
+          isCriticalOrArrest
+            ? 'animate-pulse border-rose-600 ring-2 ring-rose-600/60'
+            : isDeceased
+              ? 'border-slate-700 bg-slate-950/95'
+              : 'border-slate-800/90'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
           <div className="flex items-center gap-1.5">
             <HeartPulse
-              className="h-3.5 w-3.5 text-emerald-400"
+              className={`h-3.5 w-3.5 ${
+                isDeceased
+                  ? 'text-slate-500'
+                  : isCriticalOrArrest || isSpO2Critical || isBpCritical
+                    ? 'animate-pulse text-rose-400'
+                    : 'text-emerald-400'
+              }`}
               aria-hidden="true"
             />
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
               Monitor Clínico
             </span>
           </div>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-              isAttention
-                ? 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
-                : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-            }`}
-          >
+          <div className="flex items-center gap-1.5">
+            {isCriticalOrArrest ? (
+              <button
+                type="button"
+                onClick={() => setIsAlarmMuted((prev) => !prev)}
+                aria-label={
+                  isAlarmMuted ? 'Ativar som de alerta' : 'Silenciar alarme'
+                }
+                title={isAlarmMuted ? 'Ativar alarme' : 'Silenciar alarme'}
+                className="rounded-full border border-rose-500/40 bg-rose-950/60 p-1 text-rose-200 hover:bg-rose-900"
+              >
+                {isAlarmMuted ? (
+                  <VolumeX className="h-3 w-3" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="h-3 w-3" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isAttention ? 'bg-amber-400' : 'bg-emerald-400'
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                isDeceased
+                  ? 'border border-slate-600 bg-slate-800 text-slate-300'
+                  : isCriticalOrArrest || isSpO2Critical || isBpCritical
+                    ? 'border border-rose-500/50 bg-rose-500/20 text-rose-300'
+                    : isAttention
+                      ? 'border border-amber-500/40 bg-amber-500/15 text-amber-300'
+                      : 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
               }`}
-            />
-            {resolvedStatus}
-          </span>
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isDeceased
+                    ? 'bg-slate-400'
+                    : isCriticalOrArrest || isSpO2Critical || isBpCritical
+                      ? 'animate-ping bg-rose-400'
+                      : isAttention
+                        ? 'bg-amber-400'
+                        : 'bg-emerald-400'
+                }`}
+              />
+              {resolvedStatus}
+            </span>
+          </div>
         </div>
 
         <div className="mt-2.5 grid grid-cols-2 gap-2">
-          {/* PA em vermelho/âmbar */}
-          <div className="rounded-xl border border-slate-800/90 bg-slate-900/75 px-2.5 py-2">
+          {/* PA */}
+          <div
+            className={`rounded-xl border px-2.5 py-2 ${
+              isDeceased
+                ? 'border-slate-800 bg-slate-900/60'
+                : isBpCritical
+                  ? 'border-rose-500/60 bg-rose-950/50'
+                  : isBpHigh
+                    ? 'border-amber-500/45 bg-slate-900/75'
+                    : 'border-slate-800/90 bg-slate-900/75'
+            }`}
+          >
             <span className="text-[10px] font-bold uppercase tracking-wide text-rose-400">
               PA
             </span>
             <div className="mt-0.5 flex items-baseline gap-1">
-              <span className="text-xl font-bold leading-none tabular-nums text-amber-300">
-                {vitalSigns.bloodPressureSystolic}/
-                {vitalSigns.bloodPressureDiastolic}
+              <span
+                className={`text-xl font-bold leading-none tabular-nums ${
+                  isDeceased
+                    ? 'text-slate-400'
+                    : isBpCritical
+                      ? 'text-rose-400'
+                      : 'text-amber-300'
+                }`}
+              >
+                {isDeceased
+                  ? '--/--'
+                  : `${vitalSigns.bloodPressureSystolic}/${vitalSigns.bloodPressureDiastolic}`}
               </span>
               <span className="text-[10px] text-slate-500">mmHg</span>
             </div>
           </div>
 
-          {/* FC em verde */}
-          <div className="rounded-xl border border-slate-800/90 bg-slate-900/75 px-2.5 py-2">
+          {/* FC */}
+          <div
+            className={`rounded-xl border px-2.5 py-2 ${
+              isDeceased
+                ? 'border-slate-800 bg-slate-900/60'
+                : isHrAlert
+                  ? 'border-amber-500/50 bg-amber-950/30'
+                  : 'border-slate-800/90 bg-slate-900/75'
+            }`}
+          >
             <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-400">
               FC
             </span>
             <div className="mt-0.5 flex items-baseline gap-1">
-              <span className="text-2xl font-bold leading-none tabular-nums text-emerald-400">
-                {vitalSigns.heartRate}
+              <span
+                className={`text-2xl font-bold leading-none tabular-nums ${
+                  isDeceased
+                    ? 'text-slate-400'
+                    : isHrAlert
+                      ? 'text-amber-300'
+                      : 'text-emerald-400'
+                }`}
+              >
+                {isDeceased ? 0 : vitalSigns.heartRate}
               </span>
               <span className="text-[10px] text-slate-500">bpm</span>
             </div>
           </div>
 
-          {/* FR em branco */}
-          <div className="rounded-xl border border-slate-800/90 bg-slate-900/75 px-2.5 py-2">
+          {/* FR */}
+          <div
+            className={`rounded-xl border px-2.5 py-2 ${
+              isDeceased
+                ? 'border-slate-800 bg-slate-900/60'
+                : isRrAlert
+                  ? 'border-amber-500/50 bg-amber-950/30'
+                  : 'border-slate-800/90 bg-slate-900/75'
+            }`}
+          >
             <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-300">
               <Wind className="h-3 w-3 text-slate-400" aria-hidden="true" />
               FR
             </span>
             <div className="mt-0.5 flex items-baseline gap-1">
-              <span className="text-xl font-bold leading-none tabular-nums text-white">
-                {vitalSigns.respiratoryRate}
+              <span
+                className={`text-xl font-bold leading-none tabular-nums ${
+                  isDeceased
+                    ? 'text-slate-400'
+                    : isRrAlert
+                      ? 'text-amber-300'
+                      : 'text-white'
+                }`}
+              >
+                {isDeceased ? 0 : vitalSigns.respiratoryRate}
               </span>
               <span className="text-[10px] text-slate-500">irpm</span>
             </div>
           </div>
 
-          {/* SpO2 em ciano */}
-          <div className="rounded-xl border border-slate-800/90 bg-slate-900/75 px-2.5 py-2">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-cyan-400">
+          {/* SpO2 */}
+          <div
+            className={`rounded-xl border px-2.5 py-2 ${
+              isDeceased
+                ? 'border-slate-800 bg-slate-900/60'
+                : isSpO2Critical
+                  ? 'border-rose-500/70 bg-rose-950/60'
+                  : isSpO2Low
+                    ? 'border-amber-500/50 bg-amber-950/30'
+                    : 'border-slate-800/90 bg-slate-900/75'
+            }`}
+          >
+            <span
+              className={`text-[10px] font-bold uppercase tracking-wide ${
+                isDeceased
+                  ? 'text-slate-400'
+                  : isSpO2Critical
+                    ? 'text-rose-400'
+                    : 'text-cyan-400'
+              }`}
+            >
               SpO₂
             </span>
             <div className="mt-0.5 flex items-baseline gap-1">
-              <span className="text-xl font-bold leading-none tabular-nums text-cyan-300">
-                {vitalSigns.oxygenSaturation}%
+              <span
+                className={`text-xl font-bold leading-none tabular-nums ${
+                  isDeceased
+                    ? 'text-slate-400'
+                    : isSpO2Critical
+                      ? 'animate-pulse text-rose-400'
+                      : isSpO2Low
+                        ? 'text-amber-300'
+                        : 'text-cyan-300'
+                }`}
+              >
+                {isDeceased ? 0 : vitalSigns.oxygenSaturation}%
               </span>
             </div>
           </div>
@@ -292,7 +508,11 @@ export function MultiparametricHudCard({
               • {patientWeight} kg
             </span>
           </div>
-          <span className="shrink-0 tabular-nums text-[10px] font-semibold text-sky-300">
+          <span
+            className={`shrink-0 tabular-nums text-[10px] font-semibold ${
+              isTempAlert ? 'text-amber-300' : 'text-sky-300'
+            }`}
+          >
             {vitalSigns.temperatureCelsius.toFixed(1).replace('.', ',')} °C
           </span>
         </div>
@@ -323,8 +543,9 @@ export function MultiparametricHudCard({
         </div>
         <EcgWaveformCanvas
           heartRate={vitalSigns.heartRate}
-          isActive={isMonitorActive}
+          isActive={isMonitorActive || isDeceased}
           isPaused={isSimulationPaused}
+          isFlatline={isDeceased}
         />
       </section>
     </aside>

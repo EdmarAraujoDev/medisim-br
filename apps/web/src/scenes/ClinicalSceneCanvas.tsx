@@ -7,15 +7,22 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei';
 import { Canvas, useThree } from '@react-three/fiber';
-import * as THREE from 'three';
-import { ChevronDown, Eye, Loader2 } from 'lucide-react';
+import { ChevronDown, Eye, Loader2, X } from 'lucide-react';
 import {
   BODY_REGION_LABELS,
   type BodyRegion,
   type SessionDetail,
 } from '@medisim/shared-types';
+import * as THREE from 'three';
+import {
+  fetchExaminationCatalog,
+  fetchInterventionCatalog,
+  fetchMedicationCatalog,
+  fetchRequestedExaminations,
+} from '../services/api-client';
 import { useSessionEquipments } from '../services/use-session-equipments';
 import { useClinicalUiStore } from '../stores/clinical-ui.store';
 import {
@@ -26,6 +33,7 @@ import { ClinicalRoomAndStretcher } from './ClinicalRoomAndStretcher';
 import { DevPerformanceHud } from './DevPerformanceMonitor';
 import { MultiparametricMonitor3D } from './MultiparametricMonitor3D';
 import { PatientModel } from './PatientModel';
+import { PatientSpeechBubble } from './PatientSpeechBubble';
 import { WebGL2Fallback } from './WebGL2Fallback';
 import {
   type QualityProfileSettings,
@@ -131,27 +139,65 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
   const [isRegionMenuOpen, setIsRegionMenuOpen] = useState(false);
   const devHudRef = useRef<HTMLDivElement | null>(null);
   const hoverLabelRef = useRef<HTMLSpanElement | null>(null);
+  const speechBubbleRef = useRef<HTMLDivElement | null>(null);
 
   const isExamMode = useClinicalUiStore((state) => state.isExamMode);
   const patientPose = useClinicalUiStore((state) => state.patientPose);
   const accessories = useClinicalUiStore((state) => state.accessories);
+  const toggleAccessory = useClinicalUiStore((state) => state.toggleAccessory);
   const quality3D = useClinicalUiStore((state) => state.quality3D);
   const selectedRegion = useClinicalUiStore((state) => state.selectedRegion);
   const setSelectedRegion = useClinicalUiStore(
     (state) => state.setSelectedRegion,
   );
-  const setMedicationModalOpen = useClinicalUiStore(
-    (state) => state.setMedicationModalOpen,
+  const openExamWithPreselect = useClinicalUiStore(
+    (state) => state.openExamWithPreselect,
   );
-  const setExamsFloatingOpen = useClinicalUiStore(
-    (state) => state.setExamsFloatingOpen,
+  const openMedicationWithPreselect = useClinicalUiStore(
+    (state) => state.openMedicationWithPreselect,
   );
-  const setExamCatalogOpen = useClinicalUiStore(
-    (state) => state.setExamCatalogOpen,
+  const openInterventionWithPreselect = useClinicalUiStore(
+    (state) => state.openInterventionWithPreselect,
   );
+  const expandedExamImage = useClinicalUiStore(
+    (state) => state.expandedExamImage,
+  );
+  const setExpandedExamImage = useClinicalUiStore(
+    (state) => state.setExpandedExamImage,
+  );
+  const showToast = useClinicalUiStore((state) => state.showToast);
 
   const { isMonitorActive, isOximeterActive, toggleEquipment } =
     useSessionEquipments(session.id);
+
+  // Consultas leves com cache compartilhado para popular as mesas 3D e telas ativas
+  const examCatalogQuery = useQuery({
+    queryKey: ['examination-catalog', session.id],
+    queryFn: () => fetchExaminationCatalog(session.id),
+  });
+  const requestedExamsQuery = useQuery({
+    queryKey: ['examinations', session.id],
+    queryFn: () => fetchRequestedExaminations(session.id),
+    refetchInterval: (query) =>
+      query.state.data?.some((exam) => exam.status === 'PROCESSING')
+        ? 500
+        : false,
+  });
+  const medicationCatalogQuery = useQuery({
+    queryKey: ['medication-catalog', session.id],
+    queryFn: () => fetchMedicationCatalog(session.id),
+  });
+  const interventionCatalogQuery = useQuery({
+    queryKey: ['intervention-catalog', session.id],
+    queryFn: () => fetchInterventionCatalog(session.id),
+  });
+
+  const latestImageExam = useMemo(() => {
+    const completed = (requestedExamsQuery.data ?? []).filter(
+      (exam) => exam.status === 'COMPLETED' && Boolean(exam.imageUrl),
+    );
+    return completed.length > 0 ? completed[completed.length - 1] : undefined;
+  }, [requestedExamsQuery.data]);
 
   const recordedRegions = useMemo<ReadonlySet<BodyRegion>>(
     () => new Set(session.findings.map((finding) => finding.bodyRegion)),
@@ -159,6 +205,11 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
   );
 
   const qualitySettings = getQualityProfile(quality3D);
+  const isEconomyMode = quality3D === 'economica';
+  const isDeceased =
+    session.status === 'ENDED_DECEASED' ||
+    session.currentState.statusStage === 'deceased' ||
+    session.currentState.vitalSigns.heartRate === 0;
 
   useEffect(() => {
     return () => {
@@ -187,7 +238,7 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
         <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/90 px-3 py-1 text-[11px] font-medium text-slate-700 shadow-xs backdrop-blur-sm">
           <Eye className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
           {isExamMode ? (
-            <span>Exame físico ativo • Clique no paciente ou aparelhos</span>
+            <span>Exame físico ativo • Clique no paciente, mesas ou aparelhos</span>
           ) : (
             <span className="text-slate-500">
               Inspeção pausada • Ative em Exame Físico
@@ -258,7 +309,7 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
         </div>
       ) : null}
 
-      <div className="h-full w-full">
+      <div className="relative h-full w-full">
         <Canvas
           frameloop="demand"
           dpr={qualitySettings.dpr}
@@ -278,11 +329,13 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
           }}
           onCreated={() => setIsSceneReady(true)}
         >
-          <hemisphereLight args={['#f8fafc', '#cbd5e1', 0.65]} />
+          <hemisphereLight
+            args={['#f8fafc', '#cbd5e1', isDeceased ? 0.32 : 0.65]}
+          />
           <directionalLight
             position={[-2.4, 4.5, 2.2]}
-            intensity={1.15}
-            color="#fffcf7"
+            intensity={isDeceased ? 0.55 : 1.15}
+            color={isDeceased ? '#e2e8f0' : '#fffcf7'}
             castShadow={qualitySettings.shadows}
             shadow-mapSize-width={qualitySettings.shadowMapSize}
             shadow-mapSize-height={qualitySettings.shadowMapSize}
@@ -311,13 +364,44 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
               frames={1}
             />
             <ClinicalRoomAndStretcher
+              patientName={session.patient.name}
               patientPose={patientPose}
-              onOpenMedication={() => setMedicationModalOpen(true)}
-              onOpenExams={() => {
-                setExamsFloatingOpen(true);
-                setExamCatalogOpen(true);
+              isEconomyMode={isEconomyMode}
+              isOxygenActive={accessories.oxygenMask}
+              examCatalog={examCatalogQuery.data}
+              medications={medicationCatalogQuery.data}
+              interventions={interventionCatalogQuery.data}
+              latestImageExam={latestImageExam}
+              onOpenExamPreselect={(code) => openExamWithPreselect(code)}
+              onOpenMedicationPreselect={(code) =>
+                openMedicationWithPreselect(code)
+              }
+              onOpenInterventionPreselect={(code) =>
+                openInterventionWithPreselect(code)
+              }
+              onToggleOxygen={() => {
+                toggleAccessory('oxygenMask');
+                showToast(
+                  'info',
+                  accessories.oxygenMask
+                    ? 'Máscara de oxigênio removida do paciente.'
+                    : 'Oxigenoterapia iniciada: máscara anatômica aplicada no paciente.',
+                );
               }}
               onUseEquipment={(code) => toggleEquipment(code)}
+              onReadThermometer={() => {
+                const temp = session.currentState.vitalSigns.temperatureCelsius
+                  .toFixed(1)
+                  .replace('.', ',');
+                showToast('info', `Termômetro clínico: ${temp} °C.`);
+              }}
+              onExpandExamImage={(url, alt, title) => {
+                if (url) {
+                  setExpandedExamImage({ url, alt, title });
+                } else {
+                  openExamWithPreselect(null);
+                }
+              }}
               hoverLabelRef={hoverLabelRef}
             />
             <MultiparametricMonitor3D
@@ -328,20 +412,65 @@ export function ClinicalSceneCanvas({ session }: ClinicalSceneCanvasProps) {
               hoverLabelRef={hoverLabelRef}
             />
             <PatientModel
+              patientSex={session.patient.sex}
+              isEconomyMode={isEconomyMode}
               isExamMode={isExamMode}
               selectedRegion={selectedRegion}
               recordedRegions={recordedRegions}
               activeLesions={session.currentState.activeLesions}
+              hotspots={
+                isDeceased ? [] : session.scenario.sceneConfig?.hotspots
+              }
               patientPose={patientPose}
               accessories={accessories}
               isOximeterActive={isOximeterActive}
               onSelectRegion={setSelectedRegion}
               hoverLabelRef={hoverLabelRef}
+              speechBubbleRef={speechBubbleRef}
             />
             <ClinicalCameraControls />
           </Suspense>
         </Canvas>
+
+        {/* Balão de fala interativo ancorado acima da cabeça do paciente 3D */}
+        <PatientSpeechBubble
+          session={session}
+          containerRef={speechBubbleRef}
+        />
       </div>
+
+      {/* Visualizador HD ao clicar em tela 3D ativa com imagem */}
+      {expandedExamImage ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Visualizador ampliado: ${expandedExamImage.title}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 text-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+              <h2 className="text-xs font-semibold">
+                {expandedExamImage.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setExpandedExamImage(null)}
+                aria-label="Fechar imagem ampliada"
+                className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="bg-slate-950 p-4">
+              <img
+                src={expandedExamImage.url}
+                alt={expandedExamImage.alt}
+                className="max-h-[70vh] w-full object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* Legenda discreta + monitor DEV acima do dock inferior */}
       <div className="pointer-events-none absolute right-4 bottom-24 left-4 z-10 hidden items-center justify-between text-[11px] text-slate-600 lg:flex">

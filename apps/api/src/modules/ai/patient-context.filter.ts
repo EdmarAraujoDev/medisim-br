@@ -1,4 +1,4 @@
-import { patientStateSchema } from '@medisim/validators';
+import { patientStateSchema, sceneConfigSchema } from '@medisim/validators';
 import type { SessionWithPrismaRelations } from '../../common/mappers/clinical.mapper';
 import type { AllowedPatientContext } from './ai.types';
 
@@ -39,6 +39,13 @@ export function buildAllowedPatientContext(
     )
     .slice(-MAX_HISTORY_TURNS);
 
+  const rawSceneConfig = (
+    session.scenario as { sceneConfig?: unknown } | undefined
+  )?.sceneConfig;
+  const parsedSceneConfig = rawSceneConfig
+    ? sceneConfigSchema.safeParse(rawSceneConfig)
+    : null;
+
   return {
     patientName: session.patient.name,
     age: session.patient.age,
@@ -59,5 +66,8 @@ export function buildAllowedPatientContext(
       status: symptom.status,
     })),
     previousTurns,
+    ...(parsedSceneConfig?.success
+      ? { dialogue: parsedSceneConfig.data.dialogue }
+      : {}),
   };
 }

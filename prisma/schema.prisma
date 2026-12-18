@@ -34,9 +34,29 @@ enum BodyRegion {
   RIGHT_FOOT
 }
 
+enum UserRole {
+  STUDENT
+  INSTRUCTOR
+}
+
+enum ScenarioDifficulty {
+  BASICO
+  INTERMEDIARIO
+  AVANCADO
+}
+
+enum TriageLevel {
+  AZUL
+  VERDE
+  AMARELO
+  LARANJA
+  VERMELHO
+}
+
 enum SessionStatus {
   ACTIVE
   COMPLETED
+  ENDED_DECEASED
   ARCHIVED
 }
 
@@ -53,6 +73,7 @@ enum SessionEventType {
   EQUIPMENT_USED
   DIAGNOSIS_RECORDED
   SESSION_DISCHARGED
+  PATIENT_DECEASED
 }
 
 enum EquipmentStatus {
@@ -78,6 +99,23 @@ enum ExaminationCategory {
 enum ExaminationRequestStatus {
   PROCESSING
   COMPLETED
+}
+
+model User {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String
+  email             String   @unique
+  passwordHash      String   @map("password_hash")
+  role              UserRole @default(STUDENT)
+  institution       String?
+  courseOrSpecialty String   @map("course_or_specialty")
+  avatarInitials    String   @map("avatar_initials")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  sessions Session[]
+
+  @@map("users")
 }
 
 model Patient {
@@ -121,6 +159,10 @@ model Scenario {
   title              String
   description        String
   specialty          String
+  difficulty         ScenarioDifficulty @default(BASICO)
+  triageLevel        TriageLevel        @default(VERDE) @map("triage_level")
+  estimatedMinutes   Int                @default(10) @map("estimated_minutes")
+  sceneConfig        Json?              @map("scene_config")
   initialState       Json     @map("initial_state")
   scenarioRules      Json?    @map("scenario_rules")
   evaluationCriteria Json?    @map("evaluation_criteria")
@@ -140,6 +182,7 @@ model Scenario {
 
 model Session {
   id           String        @id @default(uuid()) @db.Uuid
+  userId       String?       @map("user_id") @db.Uuid
   patientId    String        @map("patient_id") @db.Uuid
   scenarioId   String        @map("scenario_id") @db.Uuid
   status       SessionStatus @default(ACTIVE)
@@ -148,6 +191,7 @@ model Session {
   updatedAt    DateTime      @updatedAt @map("updated_at")
   endedAt      DateTime?     @map("ended_at")
 
+  user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   patient            Patient             @relation(fields: [patientId], references: [id], onDelete: Cascade)
   scenario           Scenario            @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
   events             SessionEvent[]
@@ -158,6 +202,7 @@ model Session {
 
   @@index([patientId])
   @@index([scenarioId])
+  @@index([userId, scenarioId, status])
   @@map("sessions")
 }
 
@@ -203,6 +248,7 @@ model Examination {
   category          ExaminationCategory
   description       String
   processingDelayMs Int                 @default(1200) @map("processing_delay_ms")
+  allergenKeywords  String[]            @default([]) @map("allergen_keywords")
   resultTemplate    Json                @map("result_template")
   createdAt         DateTime            @default(now()) @map("created_at")
   updatedAt         DateTime            @updatedAt @map("updated_at")

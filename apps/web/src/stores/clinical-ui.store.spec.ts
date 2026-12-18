@@ -57,4 +57,33 @@ describe('useClinicalUiStore', () => {
     store.clearToast();
     expect(useClinicalUiStore.getState().toast).toBeNull();
   });
+
+  it('reseta o estado da store ao trocar de sessionId sem vazar estado da sessão anterior', () => {
+    const store = useClinicalUiStore.getState();
+    store.resetForSession('session-A', {
+      initialPose: 'supine',
+      initialAccessories: { oxygenMask: false, ivAccess: false },
+    });
+    store.setSelectedRegion('RIGHT_ARM');
+    store.setProntuarioOpen(true);
+    store.setChatOpen(true);
+    store.setMedicationModalOpen(true);
+    store.toggleAccessory('ivAccess');
+    store.showToast('info', 'Estado da sessão A');
+
+    store.resetForSession('session-B', {
+      initialPose: 'elevated',
+      initialAccessories: { oxygenMask: true, ivAccess: false },
+    });
+
+    const next = useClinicalUiStore.getState();
+    expect(next.activeSessionId).toBe('session-B');
+    expect(next.selectedRegion).toBeNull();
+    expect(next.isProntuarioOpen).toBe(false);
+    expect(next.isChatOpen).toBe(false);
+    expect(next.isMedicationModalOpen).toBe(false);
+    expect(next.toast).toBeNull();
+    expect(next.patientPose).toBe('elevated');
+    expect(next.accessories).toEqual({ oxygenMask: true, ivAccess: false });
+  });
 });

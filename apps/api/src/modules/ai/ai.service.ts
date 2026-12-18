@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type {
   AskQuestionResponse,
@@ -44,6 +49,14 @@ export class AiService {
 
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
+    }
+
+    if (session.status === 'ENDED_DECEASED') {
+      throw new BadRequestException({
+        message:
+          'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+        code: 'SESSION_DECEASED',
+      });
     }
 
     const allowedContext = buildAllowedPatientContext(session);

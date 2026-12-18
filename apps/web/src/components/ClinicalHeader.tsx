@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Activity,
+  ArrowLeft,
   ClipboardCheck,
   FileCheck2,
   FlaskConical,
+  LogOut,
   MoreHorizontal,
   Pause,
   Play,
@@ -11,6 +14,7 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import type { SessionDetail } from '@medisim/shared-types';
+import { useAuth } from '../features/auth/AuthContext';
 import {
   type Quality3DLevel,
   useClinicalUiStore,
@@ -90,6 +94,9 @@ function SimulationTimer({ startedAt }: { startedAt: string }) {
 
 export function ClinicalHeader({ session }: ClinicalHeaderProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
 
   const quality3D = useClinicalUiStore((state) => state.quality3D);
   const setQuality3D = useClinicalUiStore((state) => state.setQuality3D);
@@ -193,6 +200,15 @@ export function ClinicalHeader({ session }: ClinicalHeaderProps) {
           </div>
         ) : null}
 
+        <button
+          type="button"
+          onClick={() => navigate('/plantao')}
+          className="hidden items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 hover:text-white sm:inline-flex"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Central de Plantão</span>
+        </button>
+
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-inner">
           <Stethoscope className="h-4 w-4" aria-hidden="true" />
         </div>
@@ -264,30 +280,90 @@ export function ClinicalHeader({ session }: ClinicalHeaderProps) {
         ) : null}
       </div>
 
-      {/* Direita: Seletor segmentado de qualidade 3D */}
-      <div
-        role="group"
-        aria-label="Qualidade 3D"
-        className="flex items-center rounded-lg border border-slate-800 bg-slate-950/90 p-0.5"
-      >
-        {QUALITY_OPTIONS.map((option) => {
-          const isActive = quality3D === option.id;
-          return (
+      {/* Direita: Seletor segmentado de qualidade 3D + menu do usuário */}
+      <div className="flex items-center gap-2">
+        <div
+          role="group"
+          aria-label="Qualidade 3D"
+          className="flex items-center rounded-lg border border-slate-800 bg-slate-950/90 p-0.5"
+        >
+          {QUALITY_OPTIONS.map((option) => {
+            const isActive = quality3D === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => setQuality3D(option.id)}
+                aria-pressed={isActive}
+                className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors sm:px-2.5 ${
+                  isActive
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {user ? (
+          <div className="relative">
             <button
-              key={option.id}
               type="button"
-              onClick={() => setQuality3D(option.id)}
-              aria-pressed={isActive}
-              className={`rounded-md px-2 py-1 text-[11px] font-medium transition-colors sm:px-2.5 ${
-                isActive
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              onClick={() => setIsUserMenuOpen((prev) => !prev)}
+              aria-label="Menu do usuário"
+              aria-expanded={isUserMenuOpen}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-800/90 px-2 py-1 text-xs font-semibold text-slate-200 hover:border-slate-600 hover:text-white"
             >
-              {option.label}
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
+                {user.avatarInitials}
+              </span>
+              <span className="hidden max-w-[110px] truncate xl:inline">
+                {user.name}
+              </span>
             </button>
-          );
-        })}
+
+            {isUserMenuOpen ? (
+              <div
+                role="menu"
+                aria-label="Conta do usuário"
+                className="absolute top-10 right-0 z-50 w-56 rounded-xl border border-slate-200 bg-white p-1.5 text-xs text-slate-800 shadow-2xl"
+              >
+                <div className="border-b border-slate-100 px-3 py-2">
+                  <p className="font-semibold text-slate-900">{user.name}</p>
+                  <p className="truncate text-[11px] text-slate-500">
+                    {user.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsUserMenuOpen(false);
+                    navigate('/plantao');
+                  }}
+                  className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left font-medium hover:bg-slate-100"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5 text-blue-600" />
+                  Central de Plantão
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsUserMenuOpen(false);
+                    logout();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left font-semibold text-rose-700 hover:bg-rose-50"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sair
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </header>
   );

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import type {
   ScenarioRules,
   SimulationStepResponse,
@@ -9,11 +17,14 @@ import {
 } from '@medisim/validators';
 import { z } from 'zod';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SessionOwnerGuard } from '../auth/session-owner.guard';
 import { SimulationService } from './simulation.service';
 
 const sessionIdSchema = z.string().uuid('Identificador da sessão inválido.');
 
 @Controller('sessions')
+@UseGuards(JwtAuthGuard, SessionOwnerGuard)
 export class SimulationController {
   constructor(
     @Inject(SimulationService)

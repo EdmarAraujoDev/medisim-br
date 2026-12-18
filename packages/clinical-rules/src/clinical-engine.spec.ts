@@ -130,4 +130,120 @@ describe('Motor clínico determinístico (packages/clinical-rules)', () => {
       ),
     ).toThrow(ClinicalActionRejectedError);
   });
+
+  it('derruba PA e SpO2 após medicamento alérgico e evolui até óbito sem resgate', () => {
+    const step1 = applyClinicalEvent(
+      baseState,
+      {
+        type: 'allergic_medication',
+        medicationCode: 'AMOXICILINA_500MG',
+        medicationName: 'Amoxicilina 500 mg',
+        allergen: 'Penicilina',
+      },
+      DEFAULT_SCENARIO_RULES,
+    );
+
+    expect(step1.nextState.statusStage).toBe('critical');
+    expect(step1.nextState.vitalSigns.bloodPressureSystolic).toBeLessThan(85);
+    expect(step1.nextState.vitalSigns.oxygenSaturation).toBeLessThan(86);
+
+    // Omissão crítica em estado crítico -> entra em PCR (cardiac_arrest)
+    const step2 = applyClinicalEvent(
+      step1.nextState,
+      { type: 'question', question: 'Está sentindo dor?', discoveredSymptomsCount: 0 },
+      DEFAULT_SCENARIO_RULES,
+    );
+    const step3 = applyClinicalEvent(
+      step2.nextState,
+      { type: 'question', question: 'Qual sua idade?', discoveredSymptomsCount: 0 },
+      DEFAULT_SCENARIO_RULES,
+    );
+
+    expect(step3.nextState.statusStage).toBe('cardiac_arrest');
+    expect(step3.nextState.rescueWindowActionsLeft).toBe(2);
+
+    // Falha na janela de resgate (2 ações irrelevantes) -> óbito simulado (deceased)
+    const miss1 = applyClinicalEvent(
+      step3.nextState,
+      { type: 'question', question: 'Alô?', discoveredSymptomsCount: 0 },
+      DEFAULT_SCENARIO_RULES,
+    );
+    expect(miss1.nextState.statusStage).toBe('cardiac_arrest');
+    expect(miss1.nextState.rescueWindowActionsLeft).toBe(1);
+
+    const miss2 = applyClinicalEvent(
+      miss1.nextState,
+      { type: 'question', question: 'Responda?', discoveredSymptomsCount: 0 },
+      DEFAULT_SCENARIO_RULES,
+    );
+
+    expect(miss2.nextState.statusStage).toBe('deceased');
+    expect(miss2.nextState.vitalSigns.heartRate).toBe(0);
+    expect(miss2.nextState.vitalSigns.bloodPressureSystolic).toBe(0);
+    expect(miss2.nextState.vitalSigns.bloodPressureDiastolic).toBe(0);
+    expect(miss2.nextState.vitalSigns.respiratoryRate).toBe(0);
+    expect(miss2.nextState.vitalSigns.oxygenSaturation).toBe(0);
+    expect(miss2.nextState.causeOfDeath).toContain('Choque anafilático');
+  });
+
+  it('permite reverter parada cardiorrespiratória durante janela de resgate (cardiac_arrest -> warning)', () => {
+    const pcrStep = applyClinicalEvent(
+      baseState,
+      {
+        type: 'equipment',
+        equipmentCode: 'DESFIBRILADOR',
+        equipmentName: 'Desfibrilador / Cardioversor',
+        action: 'activate',
+      },
+      DEFAULT_SCENARIO_RULES,
+    );
+
+    expect(pcrStep.nextState.statusStage).toBe('cardiac_arrest');
+    expect(pcrStep.nextState.rescueWindowActionsLeft).toBe(2);
+
+    const rescued = applyClinicalEvent(
+      pcrStep.nextState,
+      {
+        type: 'intervention',
+        interventionCode: 'RCP',
+        label: 'Reanimação Cardiopulmonar',
+      },
+      DEFAULT_SCENARIO_RULES,
+    );
+
+    expect(rescued.nextState.statusStage).toBe('warning');
+    expect(rescued.nextState.vitalSigns.heartRate).toBeGreaterThan(0);
+    expect(rescued.nextState.rescueWindowActionsLeft).toBeNull();
+  });
+
+  it('bloqueia qualquer nova ação clínica após óbito simulado (deceased)', () => {
+    const deceasedState: PatientState = {
+      ...baseState,
+      statusStage: 'deceased',
+      clinicalStatus: 'Óbito Simulado',
+      causeOfDeath: 'Parada cardiorrespiratória não revertida',
+      vitalSigns: {
+        ...baseState.vitalSigns,
+        bloodPressureSystolic: 0,
+        bloodPressureDiastolic: 0,
+        heartRate: 0,
+        respiratoryRate: 0,
+        oxygenSaturation: 0,
+      },
+    };
+
+    try {
+      applyClinicalEvent(
+        deceasedState,
+        { type: 'time_elapsed', minutes: 15 },
+        DEFAULT_SCENARIO_RULES,
+      );
+      expect.fail('Deveria bloquear ação após óbito');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ClinicalActionRejectedError);
+      expect((error as ClinicalActionRejectedError).code).toBe(
+        'SESSION_DECEASED',
+      );
+    }
+  });
 });

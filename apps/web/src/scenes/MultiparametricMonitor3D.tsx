@@ -53,40 +53,62 @@ function drawMonitorScreen(
   ctx.font = 'bold 16px Inter, Arial, sans-serif';
   ctx.fillText('MONITOR MULTIPARAMÉTRICO', 16, 26);
 
-  const isAlert = clinicalStatus.toLowerCase().includes('aten');
-  ctx.fillStyle = isAlert ? '#b45309' : '#047857';
+  const isDeceased =
+    vitalSigns.heartRate === 0 ||
+    clinicalStatus.toLowerCase().includes('óbito');
+  const isCritical =
+    !isDeceased &&
+    (clinicalStatus.toLowerCase().includes('crítico') ||
+      clinicalStatus.toLowerCase().includes('parada'));
+  const isAlert =
+    isCritical || clinicalStatus.toLowerCase().includes('aten');
+  ctx.fillStyle = isDeceased
+    ? '#475569'
+    : isCritical
+      ? '#dc2626'
+      : isAlert
+        ? '#b45309'
+        : '#047857';
   ctx.fillRect(w - 154, 8, 140, 24);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 12px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(clinicalStatus.toUpperCase().slice(0, 18), w - 84, 24);
+  ctx.fillText(
+    (isDeceased ? 'ÓBITO SIMULADO' : clinicalStatus.toUpperCase()).slice(0, 18),
+    w - 84,
+    24,
+  );
   ctx.textAlign = 'left';
 
   // Linha ECG estilizada estática (frameloop="demand")
-  ctx.strokeStyle = '#22c55e';
+  ctx.strokeStyle = isDeceased ? '#ef4444' : '#22c55e';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   const baseY = 82;
   ctx.moveTo(16, baseY);
-  for (let x = 16; x < w - 180; x += 72) {
-    ctx.lineTo(x + 14, baseY);
-    ctx.lineTo(x + 20, baseY - 6);
-    ctx.lineTo(x + 26, baseY);
-    ctx.lineTo(x + 31, baseY + 5);
-    ctx.lineTo(x + 36, baseY - 26);
-    ctx.lineTo(x + 41, baseY + 10);
-    ctx.lineTo(x + 46, baseY);
-    ctx.lineTo(x + 56, baseY - 8);
-    ctx.lineTo(x + 66, baseY);
+  if (isDeceased) {
+    ctx.lineTo(w - 180, baseY);
+  } else {
+    for (let x = 16; x < w - 180; x += 72) {
+      ctx.lineTo(x + 14, baseY);
+      ctx.lineTo(x + 20, baseY - 6);
+      ctx.lineTo(x + 26, baseY);
+      ctx.lineTo(x + 31, baseY + 5);
+      ctx.lineTo(x + 36, baseY - 26);
+      ctx.lineTo(x + 41, baseY + 10);
+      ctx.lineTo(x + 46, baseY);
+      ctx.lineTo(x + 56, baseY - 8);
+      ctx.lineTo(x + 66, baseY);
+    }
   }
   ctx.stroke();
 
   // FC
-  ctx.fillStyle = '#4ade80';
+  ctx.fillStyle = isDeceased ? '#94a3b8' : '#4ade80';
   ctx.font = 'bold 14px Inter, Arial, sans-serif';
   ctx.fillText('FC (bpm)', w - 160, 68);
   ctx.font = 'bold 42px Inter, Arial, sans-serif';
-  ctx.fillText(String(vitalSigns.heartRate), w - 160, 110);
+  ctx.fillText(String(isDeceased ? 0 : vitalSigns.heartRate), w - 160, 110);
 
   // Separador
   ctx.strokeStyle = '#1e293b';
@@ -97,22 +119,28 @@ function drawMonitorScreen(
   ctx.stroke();
 
   // PA
-  ctx.fillStyle = '#fbbf24';
+  ctx.fillStyle = isDeceased ? '#94a3b8' : '#fbbf24';
   ctx.font = 'bold 14px Inter, Arial, sans-serif';
   ctx.fillText('PA (mmHg)', 18, 162);
   ctx.font = 'bold 34px Inter, Arial, sans-serif';
   ctx.fillText(
-    `${vitalSigns.bloodPressureSystolic}/${vitalSigns.bloodPressureDiastolic}`,
+    isDeceased
+      ? '--/--'
+      : `${vitalSigns.bloodPressureSystolic}/${vitalSigns.bloodPressureDiastolic}`,
     18,
     202,
   );
 
   // SpO2
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = isDeceased ? '#94a3b8' : '#38bdf8';
   ctx.font = 'bold 14px Inter, Arial, sans-serif';
   ctx.fillText('SpO₂ (%)', 210, 162);
   ctx.font = 'bold 34px Inter, Arial, sans-serif';
-  ctx.fillText(`${vitalSigns.oxygenSaturation}%`, 210, 202);
+  ctx.fillText(
+    isDeceased ? '0%' : `${vitalSigns.oxygenSaturation}%`,
+    210,
+    202,
+  );
 
   // Temp
   ctx.fillStyle = '#f8fafc';

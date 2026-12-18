@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Inject, Param, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import type {
   AdministerMedicationResponse,
   EvaluationReportDto,
@@ -18,11 +26,14 @@ import {
 } from '@medisim/validators';
 import { z } from 'zod';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { SessionOwnerGuard } from '../auth/session-owner.guard';
 import { CareClosureService } from './care-closure.service';
 
 const sessionIdSchema = z.string().uuid('Identificador da sessão inválido.');
 
 @Controller('sessions')
+@UseGuards(JwtAuthGuard, SessionOwnerGuard)
 export class CareClosureController {
   constructor(
     @Inject(CareClosureService)

@@ -13,24 +13,38 @@ import type {
   PatientState,
   PatientWithRecord,
   Scenario,
+  ScenarioDifficulty,
   ScenarioWithPatient,
+  SceneConfig,
   SessionDetail,
   SessionEvent,
+  TriageLevel,
 } from '@medisim/shared-types';
-import { patientStateSchema } from '@medisim/validators';
+import { patientStateSchema, sceneConfigSchema } from '@medisim/validators';
 
 export type PatientWithPrismaRecord = Omit<PrismaPatient, 'weightKg'> & {
   weightKg?: number;
   record: PrismaPatientRecord | null;
 };
 
-export type ScenarioWithPrismaPatient = PrismaScenario & {
+export type ScenarioWithOptionalMetadata = Omit<
+  PrismaScenario,
+  'difficulty' | 'triageLevel' | 'estimatedMinutes' | 'sceneConfig'
+> & {
+  difficulty?: ScenarioDifficulty;
+  triageLevel?: TriageLevel;
+  estimatedMinutes?: number;
+  sceneConfig?: Prisma.JsonValue | null;
+};
+
+export type ScenarioWithPrismaPatient = ScenarioWithOptionalMetadata & {
   patient: PatientWithPrismaRecord;
 };
 
-export type SessionWithPrismaRelations = PrismaSession & {
+export type SessionWithPrismaRelations = Omit<PrismaSession, 'userId'> & {
+  userId?: string | null;
   patient: PatientWithPrismaRecord;
-  scenario: PrismaScenario;
+  scenario: ScenarioWithOptionalMetadata;
   findings: PrismaFinding[];
   events: PrismaSessionEvent[];
 };
@@ -79,7 +93,15 @@ export function mapPatientWithRecord(
   };
 }
 
-export function mapScenario(scenario: PrismaScenario): Scenario {
+export function mapScenario(scenario: ScenarioWithOptionalMetadata): Scenario {
+  let parsedSceneConfig: SceneConfig | null = null;
+  if (scenario.sceneConfig) {
+    const result = sceneConfigSchema.safeParse(scenario.sceneConfig);
+    if (result.success) {
+      parsedSceneConfig = result.data;
+    }
+  }
+
   return {
     id: scenario.id,
     patientId: scenario.patientId,
@@ -87,6 +109,10 @@ export function mapScenario(scenario: PrismaScenario): Scenario {
     title: scenario.title,
     description: scenario.description,
     specialty: scenario.specialty,
+    difficulty: scenario.difficulty ?? 'BASICO',
+    triageLevel: scenario.triageLevel ?? 'VERDE',
+    estimatedMinutes: scenario.estimatedMinutes ?? 10,
+    sceneConfig: parsedSceneConfig,
     initialState: toPatientState(scenario.initialState),
     createdAt: scenario.createdAt.toISOString(),
     updatedAt: scenario.updatedAt.toISOString(),

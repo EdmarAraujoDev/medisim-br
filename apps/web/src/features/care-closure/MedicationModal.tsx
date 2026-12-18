@@ -53,6 +53,12 @@ export function MedicationModal({
   const queryClient = useQueryClient();
   const showToast = useClinicalUiStore((state) => state.showToast);
 
+  const preselectedCode = useClinicalUiStore(
+    (state) => state.preselectedMedicationCode,
+  );
+  const openMedicationWithPreselect = useClinicalUiStore(
+    (state) => state.openMedicationWithPreselect,
+  );
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<string>('VO');
   const [checkPatient, setCheckPatient] = useState(true);
@@ -75,10 +81,22 @@ export function MedicationModal({
     medications.find((item) => item.code === selectedCode) ?? medications[0];
 
   useEffect(() => {
+    if (isOpen && preselectedCode) {
+      setSelectedCode(preselectedCode);
+    }
+  }, [isOpen, preselectedCode]);
+
+  useEffect(() => {
     if (activeMed) {
       setSelectedRoute(normalizeRouteOption(activeMed.route));
     }
   }, [activeMed?.code, activeMed?.route]);
+
+  const handleClose = () => {
+    openMedicationWithPreselect(null);
+    useClinicalUiStore.getState().setMedicationModalOpen(false);
+    onClose();
+  };
 
   const administerMutation = useMutation({
     mutationFn: ({
@@ -106,9 +124,12 @@ export function MedicationModal({
           };
         },
       );
-      const text = `Medicação administrada: ${result.medication.name}.`;
-      setFeedback({ kind: 'success', text });
-      showToast('success', text);
+      const isAllergicReaction = Boolean(result.medication.matchedAllergy);
+      const text = isAllergicReaction
+        ? `ALERTA CRÍTICO: Reação anafilática após ${result.medication.name} (alergia: ${result.medication.matchedAllergy})!`
+        : `Medicação administrada: ${result.medication.name}.`;
+      setFeedback({ kind: isAllergicReaction ? 'error' : 'success', text });
+      showToast(isAllergicReaction ? 'error' : 'success', text);
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['medication-catalog', session.id],
@@ -167,7 +188,7 @@ export function MedicationModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Fechar modal de medicação"
             className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white"
           >
@@ -499,7 +520,7 @@ export function MedicationModal({
         <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3">
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             Fechar

@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { EquipmentStatus as PrismaEquipmentStatus } from '@prisma/client';
 import type {
@@ -15,6 +16,7 @@ import type {
 import { patientStateSchema } from '@medisim/validators';
 import { mapSessionEvent } from '../../common/mappers/clinical.mapper';
 import { PrismaService } from '../database/prisma.service';
+import { SimulationService } from '../simulation/simulation.service';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -84,6 +86,9 @@ function buildClinicalReadingSummary(
 export class EquipmentsService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(SimulationService)
+    private readonly simulationService?: SimulationService,
   ) {}
 
   async listSessionEquipments(
@@ -143,13 +148,28 @@ export class EquipmentsService {
       where: { id: sessionId },
       select: {
         id: true,
+        status: true,
         scenarioId: true,
         currentState: true,
+        scenario: { select: { scenarioRules: true } },
       },
     });
 
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
+    }
+
+    const parsedStateCheck = patientStateSchema.safeParse(session.currentState);
+    if (
+      session.status === 'ENDED_DECEASED' ||
+      (parsedStateCheck.success &&
+        parsedStateCheck.data.statusStage === 'deceased')
+    ) {
+      throw new BadRequestException({
+        message:
+          'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+        code: 'SESSION_DECEASED',
+      });
     }
 
     const trimmedIdentifier = equipmentIdentifier.trim();
@@ -228,11 +248,36 @@ export class EquipmentsService {
         },
       });
 
+      let nextClinicalState: PatientState = parsedState;
+      let finalReadingSummary = readingSummary;
+
+      if (this.simulationService) {
+        const simResult =
+          await this.simulationService.applyAndPersistInTransaction(tx, {
+            sessionId,
+            currentState: parsedState,
+            scenarioRulesJson: session.scenario?.scenarioRules ?? null,
+            event: {
+              type: 'equipment',
+              equipmentCode: equipment.code,
+              equipmentName: equipment.name,
+              action: nextStatus === 'in_use' ? 'activate' : 'deactivate',
+            },
+          });
+        nextClinicalState = simResult.currentState;
+        if (
+          equipment.code.toUpperCase() === 'DESFIBRILADOR' &&
+          nextStatus === 'in_use'
+        ) {
+          finalReadingSummary = simResult.appliedSummary;
+        }
+      }
+
       const createdEvent = await tx.sessionEvent.create({
         data: {
           sessionId,
           type: 'EQUIPMENT_USED',
-          description: readingSummary,
+          description: finalReadingSummary,
           payload: {
             equipmentId: equipment.id,
             code: equipment.code,
@@ -257,7 +302,8 @@ export class EquipmentsService {
             : null,
         },
         event: mapSessionEvent(createdEvent),
-        readingSummary,
+        readingSummary: finalReadingSummary,
+        currentState: nextClinicalState,
       };
     });
   }

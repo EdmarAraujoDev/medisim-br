@@ -27,13 +27,28 @@ const sampleState: PatientState = {
 };
 
 describe('CareClosureService', () => {
-  it('bloqueia administração de medicação quando há alergia registrada no prontuário', async () => {
+  it('desencadeia deterioração crítica (anafilaxia) ao administrar medicação com alergia registrada', async () => {
     const sessionId = '33333333-3333-4333-8333-333333333333';
+
+    const txMock = {
+      session: { update: vi.fn().mockResolvedValue({}) },
+      sessionEvent: {
+        create: vi.fn().mockResolvedValue({
+          id: 'ev-allergy',
+          sessionId,
+          type: 'MEDICATION_ADMINISTERED',
+          description: 'ALERTA: Medicação administrada com alergia',
+          payload: { code: 'DIPIRONA_500MG' },
+          createdAt: baseDate,
+        }),
+      },
+    };
 
     const prismaMock = {
       session: {
         findUnique: vi.fn().mockResolvedValue({
           id: sessionId,
+          status: 'ACTIVE',
           scenarioId: '11111111-1111-4111-8111-111111111111',
           currentState: sampleState,
           patient: {
@@ -49,11 +64,62 @@ describe('CareClosureService', () => {
           id: 'med-dip',
           code: 'DIPIRONA_500MG',
           name: 'Dipirona Sódica 500 mg (fictício)',
+          presentation: 'Comprimido',
           dosage: '500 mg',
           route: 'Via oral',
           description: 'Contraindicado',
           allergenKeywords: ['dipirona'],
           isSafeInScenario: false,
+          isAvailable: true,
+        }),
+      },
+      $transaction: vi.fn(
+        async (callback: (tx: typeof txMock) => Promise<unknown>) =>
+          callback(txMock),
+      ),
+    } as unknown as PrismaService;
+
+    const service = new CareClosureService(
+      prismaMock,
+      new SimulationService(prismaMock),
+    );
+
+    const result = await service.administerMedication(sessionId, {
+      medicationCode: 'DIPIRONA_500MG',
+    });
+
+    expect(result.currentState.statusStage).toBe('critical');
+    expect(result.currentState.vitalSigns.bloodPressureSystolic).toBeLessThan(85);
+    expect(result.currentState.vitalSigns.oxygenSaturation).toBeLessThan(86);
+    expect(result.medication.matchedAllergy).toContain('Dipirona');
+  });
+
+  it('bloqueia medicação, intervenção e encerramento quando a sessão está ENDED_DECEASED', async () => {
+    const sessionId = '33333333-3333-4333-8333-333333333333';
+    const deceasedState: PatientState = {
+      ...sampleState,
+      statusStage: 'deceased',
+      clinicalStatus: 'Óbito Simulado',
+      causeOfDeath: 'Choque anafilático por administração de Penicilina',
+      vitalSigns: {
+        ...sampleState.vitalSigns,
+        bloodPressureSystolic: 0,
+        bloodPressureDiastolic: 0,
+        heartRate: 0,
+        respiratoryRate: 0,
+        oxygenSaturation: 0,
+      },
+    };
+
+    const prismaMock = {
+      session: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: sessionId,
+          status: 'ENDED_DECEASED',
+          scenarioId: '11111111-1111-4111-8111-111111111111',
+          currentState: deceasedState,
+          patient: { record: { allergies: [] } },
+          scenario: { scenarioRules: DEFAULT_SCENARIO_RULES },
         }),
       },
     } as unknown as PrismaService;
@@ -65,7 +131,20 @@ describe('CareClosureService', () => {
 
     await expect(
       service.administerMedication(sessionId, {
-        medicationCode: 'DIPIRONA_500MG',
+        medicationCode: 'EMOLIENTE_NEUTRO',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.performIntervention(sessionId, {
+        interventionCode: 'COMPRESSA_FRIA_LOCAL',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.dischargeSession(sessionId, {
+        decision: 'ALTA',
+        dischargeNotes: 'Tentativa após óbito',
       }),
     ).rejects.toThrow(BadRequestException);
   });

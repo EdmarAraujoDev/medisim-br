@@ -23,6 +23,13 @@ export const backendEnvSchema = z
         'DATABASE_URL deve iniciar com postgresql:// ou postgres://.',
       ),
     CORS_ORIGIN: z.string().trim().optional(),
+    JWT_SECRET: z
+      .string()
+      .trim()
+      .min(8, 'JWT_SECRET deve ter pelo menos 8 caracteres.')
+      .optional()
+      .default('medisim-br-dev-jwt-secret-2026'),
+    JWT_REFRESH_SECRET: z.string().trim().optional(),
     AI_PROVIDER: z
       .enum(['mock', 'openai', 'gemini'])
       .optional(),

@@ -104,6 +104,23 @@ function extractAdministeredCodes(
   return codes;
 }
 
+function assertSessionActiveForCare(
+  status: string | undefined,
+  currentState: unknown,
+): void {
+  const parsed = patientStateSchema.safeParse(currentState);
+  if (
+    status === 'ENDED_DECEASED' ||
+    (parsed.success && parsed.data.statusStage === 'deceased')
+  ) {
+    throw new BadRequestException({
+      message:
+        'O paciente foi a óbito simulado. Esta sessão está encerrada e não aceita novas ações clínicas.',
+      code: 'SESSION_DECEASED',
+    });
+  }
+}
+
 @Injectable()
 export class CareClosureService {
   constructor(
@@ -174,6 +191,8 @@ export class CareClosureService {
       throw new NotFoundException('Sessão clínica não encontrada.');
     }
 
+    assertSessionActiveForCare(session.status, session.currentState);
+
     const normalizedCode = input.medicationCode.trim().toUpperCase();
     const medication = await this.prisma.medication.findUnique({
       where: {
@@ -201,13 +220,7 @@ export class CareClosureService {
       allergies,
       medication.allergenKeywords,
     );
-    if (matchedAllergy) {
-      throw new BadRequestException(
-        `Medicação bloqueada por alergia registrada no prontuário: ${matchedAllergy}.`,
-      );
-    }
-
-    if (!medication.isSafeInScenario) {
+    if (!matchedAllergy && !medication.isSafeInScenario) {
       throw new BadRequestException(
         `A medicação "${medication.name}" está restrita pelas regras clínicas deste cenário.`,
       );
@@ -233,11 +246,18 @@ export class CareClosureService {
           sessionId,
           currentState,
           scenarioRulesJson: session.scenario?.scenarioRules ?? null,
-          event: {
-            type: 'intervention',
-            interventionCode: medication.code,
-            label: medication.name,
-          },
+          event: matchedAllergy
+            ? {
+                type: 'allergic_medication',
+                medicationCode: medication.code,
+                medicationName: medication.name,
+                allergen: matchedAllergy,
+              }
+            : {
+                type: 'intervention',
+                interventionCode: medication.code,
+                label: medication.name,
+              },
         });
 
       const appliedRoute = input.selectedRoute?.trim() || medication.route;
@@ -246,7 +266,9 @@ export class CareClosureService {
         data: {
           sessionId,
           type: 'MEDICATION_ADMINISTERED',
-          description: `Medicação administrada: ${medication.name} (${medication.dosage}, ${appliedRoute}).`,
+          description: matchedAllergy
+            ? `ALERTA: Medicação administrada com alergia (${matchedAllergy}) — ${medication.name} (${medication.dosage}, ${appliedRoute}).`
+            : `Medicação administrada: ${medication.name} (${medication.dosage}, ${appliedRoute}).`,
           payload: {
             medicationId: medication.id,
             code: medication.code,
@@ -254,6 +276,7 @@ export class CareClosureService {
             presentation: medication.presentation,
             dosage: medication.dosage,
             route: appliedRoute,
+            allergyReaction: matchedAllergy,
             simulatedEffects: simulatedEffects as unknown as Prisma.InputJsonValue,
           },
         },
@@ -272,7 +295,7 @@ export class CareClosureService {
           isSafeInScenario: medication.isSafeInScenario,
           isAvailable: medication.isAvailable,
           simulatedEffects,
-          matchedAllergy: null,
+          matchedAllergy,
           alreadyAdministered: true,
         },
         currentState: simResult.currentState,
@@ -335,6 +358,8 @@ export class CareClosureService {
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
     }
+
+    assertSessionActiveForCare(session.status, session.currentState);
 
     const normalizedCode = input.interventionCode.trim().toUpperCase();
     const intervention = await this.prisma.intervention.findUnique({
@@ -420,12 +445,14 @@ export class CareClosureService {
   async saveDiagnosis(sessionId: string, input: DiagnosisInput) {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
-      select: { id: true, currentState: true },
+      select: { id: true, status: true, currentState: true },
     });
 
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
     }
+
+    assertSessionActiveForCare(session.status, session.currentState);
 
     const parsedState = patientStateSchema.parse(session.currentState);
     const updatedState: PatientState = {
@@ -478,12 +505,14 @@ export class CareClosureService {
   async dischargeSession(sessionId: string, input: DischargeInput) {
     const session = await this.prisma.session.findUnique({
       where: { id: sessionId },
-      select: { id: true, currentState: true },
+      select: { id: true, status: true, currentState: true },
     });
 
     if (!session) {
       throw new NotFoundException('Sessão clínica não encontrada.');
     }
+
+    assertSessionActiveForCare(session.status, session.currentState);
 
     const parsedState = patientStateSchema.parse(session.currentState);
     const decisionLabel = DISCHARGE_LABELS[input.decision];
@@ -543,7 +572,10 @@ export class CareClosureService {
       include: {
         scenario: { select: { evaluationCriteria: true } },
         findings: { select: { bodyRegion: true, location: true } },
-        events: { select: { type: true, payload: true } },
+        events: {
+          select: { type: true, payload: true },
+          orderBy: { createdAt: 'asc' },
+        },
         examinationResults: {
           include: { examination: { select: { code: true, name: true } } },
         },
@@ -580,6 +612,14 @@ export class CareClosureService {
       name: res.examination.name,
     }));
 
+    const parsedState = patientStateSchema.safeParse(session.currentState);
+    const isDeceased =
+      session.status === 'ENDED_DECEASED' ||
+      (parsedState.success && parsedState.data.statusStage === 'deceased');
+    const causeOfDeath = parsedState.success
+      ? parsedState.data.causeOfDeath ?? null
+      : null;
+
     const computed = evaluateClinicalSession(
       {
         findings: session.findings,
@@ -589,6 +629,8 @@ export class CareClosureService {
         differentialDiagnoses: session.evaluation?.differentialDiagnoses ?? [],
         justification: session.evaluation?.justification ?? null,
         dischargeDecision: session.evaluation?.dischargeDecision ?? null,
+        isDeceased,
+        causeOfDeath,
       },
       criteria,
     );
@@ -635,6 +677,9 @@ export class CareClosureService {
       omissions: saved.omissions,
       unnecessaryExams: saved.unnecessaryExams,
       learningPoints: saved.learningPoints,
+      isDeceased: computed.isDeceased,
+      causeOfDeath: computed.causeOfDeath,
+      recommendedRescueAction: computed.recommendedRescueAction,
       evaluatedAt: (saved.evaluatedAt ?? evaluatedAt).toISOString(),
     };
   }

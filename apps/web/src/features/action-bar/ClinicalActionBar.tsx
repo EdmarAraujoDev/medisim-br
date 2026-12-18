@@ -70,7 +70,8 @@ export function ClinicalActionBar({
   );
 
   const { equipments, toggleEquipment } = useSessionEquipments(sessionId);
-  const isCompleted = sessionStatus === 'COMPLETED';
+  const isCompleted =
+    sessionStatus === 'COMPLETED' || sessionStatus === 'ENDED_DECEASED';
 
   const toggleMenu = (id: Exclude<DockPopoverId, null>) => {
     setOpenPopover((prev) => (prev === id ? null : id));

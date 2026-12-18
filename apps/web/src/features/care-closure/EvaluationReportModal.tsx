@@ -111,6 +111,28 @@ export function EvaluationReportModal({
 
           {report ? (
             <>
+              {report.isDeceased ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-950"
+                >
+                  <p className="font-bold uppercase tracking-wider text-rose-800">
+                    Relatório de Óbito Educacional
+                  </p>
+                  {report.causeOfDeath ? (
+                    <p className="mt-1.5">
+                      <strong>Causa determinante:</strong> {report.causeOfDeath}
+                    </p>
+                  ) : null}
+                  {report.recommendedRescueAction ? (
+                    <p className="mt-1.5 leading-relaxed">
+                      <strong>Conduta recomendada na deterioração:</strong>{' '}
+                      {report.recommendedRescueAction}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
               {/* Resumo da Pontuação */}
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-clinical-200 bg-clinical-50 p-4">
                 <div>

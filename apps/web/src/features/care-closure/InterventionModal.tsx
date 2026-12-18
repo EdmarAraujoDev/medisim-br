@@ -12,6 +12,7 @@ import {
   fetchInterventionCatalog,
   performIntervention,
 } from '../../services/api-client';
+import { useClinicalUiStore } from '../../stores/clinical-ui.store';
 
 interface InterventionModalProps {
   session: SessionDetail;
@@ -25,6 +26,9 @@ export function InterventionModal({
   onClose,
 }: InterventionModalProps) {
   const queryClient = useQueryClient();
+  const preselectedInterventionCode = useClinicalUiStore(
+    (state) => state.preselectedInterventionCode,
+  );
   const [feedback, setFeedback] = useState<{
     kind: 'success' | 'error';
     text: string;
@@ -146,11 +150,16 @@ export function InterventionModal({
               {interventions.map((item) => {
                 const isPendingThis =
                   interventionMutation.isPending && pendingCode === item.code;
+                const isPreselected = preselectedInterventionCode === item.code;
 
                 return (
                   <li
                     key={item.id}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
+                    className={`flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                      isPreselected
+                        ? 'border-blue-500 bg-blue-50/40 ring-2 ring-blue-500/20'
+                        : 'border-slate-200 bg-slate-50/70'
+                    }`}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">

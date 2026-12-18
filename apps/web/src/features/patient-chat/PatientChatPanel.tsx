@@ -31,10 +31,10 @@ interface ParsedChatTurn {
   createdAt: string;
 }
 
-const SUGGESTED_QUESTIONS = [
+const DEFAULT_SUGGESTED_QUESTIONS = [
   'O que o senhor está sentindo?',
-  'Quando a lesão começou?',
-  'Sente coceira, dor ou febre?',
+  'Quando os sintomas começaram?',
+  'Sente dor, coceira ou falta de ar?',
   'Tem alergias ou usa medicações?',
 ];
 
@@ -71,6 +71,10 @@ export function PatientChatPanel({
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const suggestedQuestions =
+    session.scenario.sceneConfig?.suggestedQuestions ??
+    DEFAULT_SUGGESTED_QUESTIONS;
 
   const turns = useMemo(
     () =>
@@ -265,7 +269,7 @@ export function PatientChatPanel({
       {/* Perguntas rápidas + envio */}
       <div className="border-t border-slate-200 bg-white p-3">
         <div className="mb-2 flex flex-wrap gap-1.5">
-          {SUGGESTED_QUESTIONS.map((suggestion) => (
+          {suggestedQuestions.map((suggestion) => (
             <button
               key={suggestion}
               type="button"
